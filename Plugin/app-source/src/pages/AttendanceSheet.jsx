@@ -197,7 +197,6 @@ const AttendanceSheet = () => {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold gradient-text">Monthly Attendance Sheet</h1>
-            <p className="text-gray-400 mt-2">View monthly attendance summaries and calculate salaries</p>
           </div>
           <div className="flex space-x-2">
             <Button onClick={() => exportAttendance('pdf')} variant="outline">

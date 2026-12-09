@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.2
+ * Version: 2.1.3
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -219,7 +219,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.2"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.2"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.3"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.3"></script></body></html>';
         exit;
     }
 
