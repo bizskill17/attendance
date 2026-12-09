@@ -39,7 +39,6 @@ const Navbar = ({ userType }) => {
             <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
               <span className="text-white font-bold text-sm">CZ</span>
             </div>
-            <span className="text-xl font-bold gradient-text">Attendance</span>
           </Link>
 
           {userType === 'Admin' && (
