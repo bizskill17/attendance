@@ -1,4 +1,4 @@
-# Attendance 2.0.5 — WordPress SQL edition
+# Attendance 2.1.5 — Employee leave requests
 
 Install the ZIP through WordPress Plugins and replace the installed version. It creates seven plugin-owned SQL tables using WordPress's existing database connection. No separate database credentials are needed. Existing external data is not imported and existing site content is not migrated.
 

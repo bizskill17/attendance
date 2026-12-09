@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.4
+ * Version: 2.1.5
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class BizSkill_Attendance_Plugin {
-    const SCHEMA_VERSION = '2.0.0';
+    const SCHEMA_VERSION = '2.0.1';
     const API_NAMESPACE = 'bizskill-attendance/v1';
     const PAGE_OPTION = 'cz_attendance_page_id';
 
@@ -119,6 +119,7 @@ final class BizSkill_Attendance_Plugin {
             time_in time NULL,
             time_out time NULL,
             late_reason text NULL,
+            attachment longtext NULL,
             early_reason text NULL,
             latitude_in decimal(10,7) NULL,
             longitude_in decimal(10,7) NULL,
@@ -219,7 +220,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.4"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.4"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.5"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.5"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.5"></script></body></html>';
         exit;
     }
 
@@ -278,6 +279,8 @@ final class BizSkill_Attendance_Plugin {
     }
 
     public static function register_routes() {
+        register_rest_route(self::API_NAMESPACE, '/leave-requests', array('methods'=>'GET','callback'=>array(__CLASS__,'leave_requests'),'permission_callback'=>array(__CLASS__,'logged_in')));
+        register_rest_route(self::API_NAMESPACE, '/leave-requests', array('methods'=>'POST','callback'=>array(__CLASS__,'submit_leave'),'permission_callback'=>array(__CLASS__,'logged_in')));
         register_rest_route(self::API_NAMESPACE, '/login', array('methods' => 'POST', 'callback' => array(__CLASS__, 'login'), 'permission_callback' => '__return_true'));
         register_rest_route(self::API_NAMESPACE, '/logout', array('methods' => 'POST', 'callback' => array(__CLASS__, 'logout'), 'permission_callback' => array(__CLASS__, 'logged_in')));
         register_rest_route(self::API_NAMESPACE, '/me', array('methods' => 'GET', 'callback' => array(__CLASS__, 'me'), 'permission_callback' => array(__CLASS__, 'logged_in')));
@@ -605,6 +608,46 @@ final class BizSkill_Attendance_Plugin {
             }
         }
         return self::format_row($resource, $row);
+    }
+
+    public static function leave_requests() {
+        global $wpdb;
+        $user = self::current_app_user();
+        if (is_wp_error($user)) return $user;
+        $admin = self::is_app_admin($user);
+        $table = self::table('leaves');
+        $users = self::table('users');
+        $sql = "SELECT l.*, u.name AS employee_name FROM $table l LEFT JOIN $users u ON u.id=l.user_id";
+        if (!$admin) $sql .= $wpdb->prepare(' WHERE l.user_id=%d', $user['id']);
+        $rows = $wpdb->get_results($sql . ' ORDER BY l.id DESC', ARRAY_A);
+        return rest_ensure_response(array('admin'=>$admin,'records'=>$rows ?: array()));
+    }
+
+    public static function submit_leave($request) {
+        global $wpdb;
+        $user = self::current_app_user();
+        if (is_wp_error($user)) return $user;
+        $input = $request->get_json_params();
+        if (!is_array($input)) return new WP_Error('invalid_leave','Invalid request.',array('status'=>400));
+        $start = $input['startDate'] ?? ''; $end = $input['endDate'] ?? '';
+        foreach (array($start,$end) as $date) {
+            if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) || !checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))) return new WP_Error('invalid_date','Enter valid dates.',array('status'=>400));
+        }
+        $type = $input['type'] ?? ''; $reason = sanitize_textarea_field($input['reason'] ?? '');
+        if ($end < $start || !$reason || !in_array($type,array('Casual Leave','Sick Leave','Annual Leave','Other Leave'),true)) return new WP_Error('invalid_leave','Enter valid dates, leave type and reason.',array('status'=>400));
+        $table = self::table('leaves');
+        if ($wpdb->get_var($wpdb->prepare("SELECT id FROM $table WHERE user_id=%d AND status IN ('pending','approved') AND start_date<=%s AND end_date>=%s",$user['id'],$end,$start))) return new WP_Error('overlap','A pending or approved leave already overlaps these dates.',array('status'=>409));
+        $attachment = $input['attachment'] ?? '';
+        if ($attachment !== '') {
+            if (!is_string($attachment) || strlen($attachment)>2800000 || !preg_match('#^data:(image/(?:png|jpeg|webp)|application/pdf);base64,([A-Za-z0-9+/=]+)$#D',$attachment,$m)) return new WP_Error('invalid_attachment','Choose a PDF or image up to 2 MB.',array('status'=>400));
+            $bytes = base64_decode($m[2],true);
+            $info = $bytes !== false ? @getimagesizefromstring($bytes) : false;
+            if ($bytes === false || strlen($bytes)>2097152 || ($m[1]==='application/pdf' ? substr($bytes,0,5)!=='%PDF-' : (!$info || $info['mime']!==$m[1]))) return new WP_Error('invalid_attachment','Invalid attachment.',array('status'=>400));
+            $attachment = 'data:'.$m[1].';base64,'.base64_encode($bytes);
+        }
+        $ok = $wpdb->insert($table,array('user_id'=>(int)$user['id'],'start_date'=>$start,'end_date'=>$end,'type'=>$type,'reason'=>$reason,'status'=>'pending','attachment'=>$attachment,'created_at'=>current_time('mysql',true)));
+        if (!$ok) return new WP_Error('save_failed','Could not save leave request.',array('status'=>500));
+        return rest_ensure_response(array('id'=>(int)$wpdb->insert_id,'status'=>'pending'));
     }
 
     public static function create_record($request) {
