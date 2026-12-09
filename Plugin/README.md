@@ -1,24 +1,15 @@
-# Attendance — WordPress plugin 1.0.1
+# Attendance 2.0.0 — WordPress SQL edition
 
-This branch adds `Plugin/` only. The existing site, root application and `main` remain untouched.
+Install the ZIP through WordPress Plugins and replace the installed version. It creates seven plugin-owned SQL tables using WordPress's existing database connection. No separate database credentials are needed. Existing external data is not imported and existing site content is not migrated.
 
-## Install
-1. Download `bizskill-attendance-1.0.1.zip`, then WordPress → Plugins → Add New → Upload Plugin. WordPress will recognize the existing plugin folder for an upgrade.
-2. Open **Attendance** in WordPress admin. Enter the existing Supabase project URL and its public anon/publishable key (from Supabase project settings). Do not use a service-role/secret key.
-3. Add the exact callback URL shown in that screen to Supabase Authentication → URL Configuration → Redirect URLs. **Add** it; do not replace existing redirects or change the existing Site URL. Existing Google provider configuration stays in Supabase.
-4. Open the automatically created **Attendance** page, or place `[cool_zone_attendance]` on another page. Its link opens the full-screen app. Google sign-in runs at top level, not in an iframe.
-5. Log in with an email already authorized in `coolzone_users`. Admin/Employee access stays the same. WordPress admin access alone does not grant app Admin access.
+Open Attendance in WordPress. The signed-in WordPress administrator can open the app immediately; an administrator profile is created on first access. Attendance, leave, department, designation and holiday tables start empty. Add departments, designations and employees in the app.
 
-## Included
-Dashboard, Users/Employees, attendance entry and employee punch interface, attendance sheet/report, leaves, departments, designations, festivals and settings. Existing PDF/Excel exports are bundled from the original app. No external build tools are needed to install the ZIP.
+Employees sign in using WordPress accounts. Adding an employee links an existing account by email or creates a subscriber account with a random password. Use WordPress Users to set its password, or the Forgot password link. No invitation email is sent automatically. Deleting an Attendance profile does not delete the WordPress account.
 
-## Data behavior
-This is a WordPress-packaged React app using the existing Supabase backend, **not a migration to WordPress database tables**. Activation does not contact or modify Supabase; sample-data seeding is removed. Connecting the same project shares its live data: actions taken after login can update that shared data. To test independently, use a separate Supabase project with the same schema, auth and RLS policies. Deactivation does not delete data or the launcher page. Do not disable RLS to connect this plugin.
+The separate Attendance page remains available. The plugin uses authenticated same-origin REST requests and WordPress nonces. Employees can read their own records and punch attendance; administration is restricted to Attendance administrators.
 
-## Build
-From `Plugin/app-source`: `npm ci --ignore-scripts` then `npm run build`.
-From `Plugin`: `python3 build-zip.py`.
-The source snapshot comes from main commit dd6dd39b03f40f6db13aa76efc27ddda83c64dd9. Plugin changes use memory routing, a WordPress callback URL, a separate auth-storage key, no data fetching before app authorization, and no automatic sample records.
+Location coordinates remain supported. Automatic street-address lookup is removed, so no location data is sent to an external geocoding service.
 
-## Verification limits
-Production build, PHP 7.4 syntax and package checks passed. Browser checks passed at 390px and 1280px: login rendering, no pre-authorization backend calls, no horizontal overflow and correct Google callback URL. End-to-end Google authentication and live data writes require installing on the target WordPress site and adding the redirect URL. No production data was accessed or changed during development.
+Build: `cd app-source && npm ci && npm run build`, then `python3 build-zip.py` from Plugin. The original plugin directory is retained for upgrade compatibility. Deactivation does not erase SQL records.
+
+Validation: production frontend build, PHP syntax parsing and archive checks. A live WordPress/MySQL installation test is still required before operational use.

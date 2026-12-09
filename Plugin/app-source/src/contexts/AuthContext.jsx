@@ -1,107 +1,69 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { toast } from '@/components/ui/use-toast';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import { attendanceApi } from '@/lib/attendanceApi';
+import { useToast } from '@/components/ui/use-toast';
+import { useNavigate } from 'react-router-dom';
 
-const AuthContext = createContext();
+const AuthContext = createContext(undefined);
+
+export const AuthProvider = ({ children }) => {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+  const [appUser, setAppUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  const refreshSession = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await attendanceApi.me();
+    if (error) {
+      setUser(null);
+      setAppUser(null);
+    } else {
+      setUser(data.user);
+      setAppUser(data.appUser);
+    }
+    setLoading(false);
+    setAuthChecked(true);
+    return { data, error };
+  }, []);
+
+  useEffect(() => { refreshSession(); }, [refreshSession]);
+
+  const signInWithPassword = useCallback(async (email, password) => {
+    setLoading(true);
+    const { data, error } = await attendanceApi.login(email, password);
+    if (error) {
+      toast({ variant: 'destructive', title: 'Sign in failed', description: error.message });
+      setLoading(false);
+      setAuthChecked(true);
+      return false;
+    }
+    setUser(data.user);
+    setAppUser(data.appUser);
+    setAuthChecked(true);
+    setLoading(false);
+    navigate('/');
+    return true;
+  }, [navigate, toast]);
+
+  const signOut = useCallback(async () => {
+    setLoading(true);
+    const { error } = await attendanceApi.logout();
+    setUser(null);
+    setAppUser(null);
+    setLoading(false);
+    setAuthChecked(true);
+    if (error) toast({ variant: 'destructive', title: 'Sign out failed', description: error.message });
+    navigate('/login');
+  }, [navigate, toast]);
+
+  const value = useMemo(() => ({ user, appUser, loading, authChecked, signInWithPassword, signOut, refreshSession }), [user, appUser, loading, authChecked, signInWithPassword, signOut, refreshSession]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (context === undefined) throw new Error('useAuth must be used within an AuthProvider');
   return context;
-};
-
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const savedUser = localStorage.getItem('coolzone_user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-    setLoading(false);
-  }, []);
-
-  const loginWithCredentials = async (email, password) => {
-    const savedAdmins = localStorage.getItem('coolzone_admins');
-    const admins = savedAdmins ? JSON.parse(savedAdmins) : [];
-    
-    // We'll check by email for consistency, even though the form has username
-    const adminUser = admins.find(admin => admin.username === email && admin.password === password);
-
-    if (adminUser) {
-      const mockUser = {
-        id: adminUser.id,
-        email: `${adminUser.username}@coolzone.com`,
-        name: adminUser.username.charAt(0).toUpperCase() + adminUser.username.slice(1),
-        picture: `https://i.pravatar.cc/150?u=${adminUser.id}`,
-        role: 'admin'
-      };
-      
-      setUser(mockUser);
-      localStorage.setItem('coolzone_user', JSON.stringify(mockUser));
-      
-      toast({
-        title: `Welcome, ${mockUser.name}!`,
-        description: "Successfully logged in.",
-      });
-      return true;
-    } else {
-      toast({
-        title: "Login Failed",
-        description: "Invalid credentials.",
-        variant: "destructive",
-      });
-      return false;
-    }
-  };
-
-  const loginWithGoogle = async () => {
-    toast({
-      title: "🚧 Feature In Development",
-      description: "Login with Google is currently a mock and does not perform real authentication.",
-    });
-
-    const mockUser = {
-      id: 'emp_ggl_1',
-      email: 'employee.google@coolzone.com',
-      name: 'Google User',
-      picture: 'https://i.pravatar.cc/150?u=google',
-      role: 'employee'
-    };
-    
-    setUser(mockUser);
-    localStorage.setItem('coolzone_user', JSON.stringify(mockUser));
-    
-    toast({
-      title: "Welcome!",
-      description: "Successfully logged in with Google.",
-    });
-    
-    return mockUser;
-  };
-
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('coolzone_user');
-    toast({
-      title: "Logged Out",
-      description: "You have been successfully logged out.",
-    });
-  };
-
-  const value = {
-    user,
-    loading,
-    loginWithCredentials,
-    loginWithGoogle,
-    logout,
-  };
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
 };

@@ -1,18 +1,15 @@
-=== Attendance ===
-Contributors: bizskill
-Requires at least: 6.2
-Requires PHP: 7.4
-Stable tag: 1.0.0
-License: GPLv2 or later
+# Attendance 2.0.0 — WordPress SQL edition
 
-WordPress package of the attendance app. Uses Supabase and Google login, not WordPress users or WordPress data tables.
+Install the ZIP through WordPress Plugins and replace the installed version. It creates seven plugin-owned SQL tables using WordPress's existing database connection. No separate database credentials are needed. Existing external data is not imported and existing site content is not migrated.
 
-== Installation ==
-Upload this ZIP via WordPress Plugins, activate, then open Attendance in the admin sidebar. Save your Supabase URL and PUBLIC anon/publishable key. Add the exact callback URL shown there to Supabase Authentication Redirect URLs without replacing existing URLs. Visit the automatically created Attendance page. Shortcode: [cool_zone_attendance].
+Open Attendance in WordPress. The signed-in WordPress administrator can open the app immediately; an administrator profile is created on first access. Attendance, leave, department, designation and holiday tables start empty. Add departments, designations and employees in the app.
 
-== Data ==
-Activation does not contact or modify Supabase. Automatic sample records are disabled. Existing app permissions and Supabase RLS still apply. If connected to the existing project, actions after login update that shared data. Use a separate Supabase project for isolated data testing. Never enter service-role/secret keys. Deactivation preserves data.
+Employees sign in using WordPress accounts. Adding an employee links an existing account by email or creates a subscriber account with a random password. Use WordPress Users to set its password, or the Forgot password link. No invitation email is sent automatically. Deleting an Attendance profile does not delete the WordPress account.
 
-== Changelog ==
-= 1.0.0 =
-Initial isolated WordPress package with existing dashboard, user management, attendance, leave, reports and settings.
+The separate Attendance page remains available. The plugin uses authenticated same-origin REST requests and WordPress nonces. Employees can read their own records and punch attendance; administration is restricted to Attendance administrators.
+
+Location coordinates remain supported. Automatic street-address lookup is removed, so no location data is sent to an external geocoding service.
+
+Build: `cd app-source && npm ci && npm run build`, then `python3 build-zip.py` from Plugin. The original plugin directory is retained for upgrade compatibility. Deactivation does not erase SQL records.
+
+Validation: production frontend build, PHP syntax parsing and archive checks. A live WordPress/MySQL installation test is still required before operational use.

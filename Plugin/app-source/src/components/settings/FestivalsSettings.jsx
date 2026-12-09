@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useData } from '@/contexts/DataContext';
 import { toast } from '@/components/ui/use-toast';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 
 const FestivalsSettings = () => {
   const { festivals, refreshData } = useData();
@@ -31,10 +31,10 @@ const FestivalsSettings = () => {
 
     let error;
     if (editingFest) {
-      const { error: updateError } = await supabase.from('coolzone_festivals').update(festForm).eq('id', editingFest.id);
+      const { error: updateError } = await attendanceApi.update('festivals', editingFest.id, festForm);
       error = updateError;
     } else {
-      const { error: insertError } = await supabase.from('coolzone_festivals').insert(festForm);
+      const { error: insertError } = await attendanceApi.insert('festivals', festForm);
       error = insertError;
     }
     
@@ -55,7 +55,7 @@ const FestivalsSettings = () => {
   };
 
   const handleFestDelete = async (festId) => {
-    const { error } = await supabase.from('coolzone_festivals').delete().eq('id', festId);
+    const { error } = await attendanceApi.remove('festivals', festId);
     if(error){
       toast({ title: "Error Deleting Festival", description: error.message, variant: "destructive" });
     } else {

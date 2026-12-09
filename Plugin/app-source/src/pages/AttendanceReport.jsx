@@ -9,7 +9,7 @@ import { useData } from '@/contexts/DataContext';
 import { toast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AttendanceForm from '@/components/AttendanceForm';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 import { exportToPDF, exportToCSV } from '@/lib/export';
 import DeleteConfirmationDialog from '@/components/DeleteConfirmationDialog';
 
@@ -87,16 +87,10 @@ const AttendanceReport = () => {
     };
     
     if (editingAttendance?.id && !editingAttendance.isNew) {
-      const { id, ...updateData } = editingAttendance;
-      const { error: updateError } = await supabase
-        .from('coolzone_attendance')
-        .update(dataToSave)
-        .eq('id', editingAttendance.id);
+      const { error: updateError } = await attendanceApi.update('attendance', editingAttendance.id, dataToSave);
       error = updateError;
     } else {
-      const { error: insertError } = await supabase
-        .from('coolzone_attendance')
-        .insert(dataToSave);
+      const { error: insertError } = await attendanceApi.insert('attendance', dataToSave);
       error = insertError;
     }
 
@@ -118,10 +112,7 @@ const AttendanceReport = () => {
   };
 
   const confirmDelete = async () => {
-    const { error } = await supabase
-      .from('coolzone_attendance')
-      .delete()
-      .eq('id', deleteDialog.recordId);
+    const { error } = await attendanceApi.remove('attendance', deleteDialog.recordId);
     
     if (error) {
       toast({ title: 'Error Deleting Record', description: error.message, variant: 'destructive' });

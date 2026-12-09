@@ -2,8 +2,8 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/SupabaseAuthContext';
-import { supabase } from '@/lib/customSupabaseClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { attendanceApi } from '@/lib/attendanceApi';
 import { toast } from '@/components/ui/use-toast';
 import { LogIn, LogOut, CheckCircle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -57,18 +57,8 @@ const EmployeeView = () => {
   const fetchAttendance = useCallback(async () => {
     if (!appUser) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from('coolzone_attendance')
-      .select('*')
-      .eq('user_id', appUser.id)
-      .eq('date', todayStr)
-      .single();
-
-    if (error && error.code !== 'PGRST116') {
-      toast({ title: 'Error', description: 'Could not fetch attendance.', variant: 'destructive' });
-    } else {
-      setAttendance(data);
-    }
+    const { data, error } = await attendanceApi.getData();
+    if (!error) setAttendance(data.attendance.find(row => row.user_id === appUser.id && row.date === todayStr) || null);
     setLoading(false);
   }, [appUser, todayStr]);
 
@@ -81,38 +71,7 @@ const EmployeeView = () => {
   
   const thresholds = useMemo(() => settings?.thresholds || { late: 5, early: 5 }, [settings]);
 
-  const getAddress = async (latitude, longitude) => {
-    try {
-      const { data, error } = await supabase.functions.invoke('get-address-from-coords', {
-        body: JSON.stringify({ latitude, longitude }),
-      });
-
-      if (error) throw error;
-      return data.address;
-    } catch (error) {
-      console.error('Error fetching address:', error.message);
-      return 'Could not fetch address';
-    }
-  };
-  
-  
-/** 
-  const handlePunch = (type) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        processPunchWithLocation(type, { latitude, longitude });
-      },
-      (error) => {
-        console.error("Geolocation error:", error);
-        toast({ title: "Location Error", description: "Could not get your location. Please enable location services.", variant: "destructive" });
-        if (error.code === 1) { // PERMISSION_DENIED
-           toast({ title: "Location Permission Denied", description: "Please allow location access in your browser settings to punch in.", variant: "destructive", duration: 10000 });
-        }
-      }
-    );
-  };
-  */
+  const getAddress = async () => '';
 
   const handlePunch = (type) => {
     setPunching(true); // Start loading immediately
@@ -155,7 +114,7 @@ const EmployeeView = () => {
           address_in: address,
         };
 
-        const { error } = await supabase.from('coolzone_attendance').insert(dataToSave);
+        const { error } = await attendanceApi.insert('attendance', dataToSave);
         if (error) {
           toast({ title: "Punch In Failed", description: error.message, variant: "destructive"});
         } else {
@@ -173,7 +132,7 @@ const EmployeeView = () => {
           address_out: address,
         };
 
-        const { error } = await supabase.from('coolzone_attendance').update(dataToSave).eq('id', attendance.id);
+        const { error } = await attendanceApi.update('attendance', attendance.id, dataToSave);
         if(error) {
           toast({ title: "Punch Out Failed", description: error.message, variant: "destructive"});
         } else {

@@ -1,18 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '@/contexts/DataContext';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { motion } from 'framer-motion';
 import { SlidersHorizontal } from 'lucide-react';
-import { useAuth } from '@/contexts/SupabaseAuthContext';
+
 
 
 const GeneralSettings = () => {
   const { settings, refreshData } = useData();
-  const { user } = useAuth();
+
   const [thresholds, setThresholds] = useState({ late: 5, early: 5 });
 
   useEffect(() => {
@@ -35,9 +35,7 @@ const GeneralSettings = () => {
         toast({ title: "Invalid Input", description: "Threshold values cannot be empty.", variant: "destructive" });
         return;
     }
-    const { data, error } = await supabase
-      .from('coolzone_settings')
-      .upsert({ key: 'thresholds', value: thresholds, user_id: user.id }, { onConflict: 'key' });
+    const { error } = await attendanceApi.saveSetting('thresholds', thresholds);
 
     if (error) {
       toast({ title: "Error Saving Settings", description: error.message, variant: "destructive" });

@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useData } from '@/contexts/DataContext';
 import { toast } from '@/components/ui/use-toast';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 
 const DepartmentsSettings = () => {
   const { departments, refreshData } = useData();
@@ -30,10 +30,10 @@ const DepartmentsSettings = () => {
 
     let error;
     if (editingDept) {
-      const { error: updateError } = await supabase.from('coolzone_departments').update({ name: deptForm.name, description: deptForm.description }).eq('id', editingDept.id);
+      const { error: updateError } = await attendanceApi.update('departments', editingDept.id, { name: deptForm.name, description: deptForm.description });
       error = updateError;
     } else {
-      const { error: insertError } = await supabase.from('coolzone_departments').insert({ name: deptForm.name, description: deptForm.description });
+      const { error: insertError } = await attendanceApi.insert('departments', { name: deptForm.name, description: deptForm.description });
       error = insertError;
     }
     
@@ -54,7 +54,7 @@ const DepartmentsSettings = () => {
   };
 
   const handleDeptDelete = async (deptId) => {
-    const { error } = await supabase.from('coolzone_departments').delete().eq('id', deptId);
+    const { error } = await attendanceApi.remove('departments', deptId);
     if(error){
       toast({ title: "Error Deleting Department", description: error.message, variant: "destructive" });
     } else {

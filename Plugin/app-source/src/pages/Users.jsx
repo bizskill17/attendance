@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 
 const ReasonDialog = ({ open, onOpenChange, onSubmit, title }) => {
   const [reason, setReason] = useState('');
@@ -93,24 +93,14 @@ const Users = () => {
     const dateStr = now.toISOString().split('T')[0];
     
     const processPunch = async (reason = null) => {
-      let { data: userAttendanceToday, error: fetchError } = await supabase
-        .from('coolzone_attendance')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('date', dateStr)
-        .single();
-      
-      if(fetchError && fetchError.code !== 'PGRST116') { // Ignore "no rows found" error
-         toast({ title: "Error fetching attendance", description: fetchError.message, variant: "destructive"});
-         return;
-      }
+      const userAttendanceToday = attendance.find(row => row.user_id === userId && row.date === dateStr);
 
       if (type === 'in') {
         if (userAttendanceToday) {
           toast({ title: "Already Punched In", description: `${user.name} has already punched in today.`, variant: "destructive"});
           return;
         }
-        const { error } = await supabase.from('coolzone_attendance').insert({
+        const { error } = await attendanceApi.insert('attendance', {
           user_id: userId,
           date: dateStr,
           status: reason ? 'late' : 'present',
@@ -135,10 +125,10 @@ const Users = () => {
           return;
         }
 
-        const { error } = await supabase.from('coolzone_attendance').update({
+        const { error } = await attendanceApi.update('attendance', userAttendanceToday.id, {
           timeOut: timeStr,
           earlyReason: reason,
-        }).eq('id', userAttendanceToday.id);
+        });
 
         if(error) {
           toast({ title: "Punch Out Failed", description: error.message, variant: "destructive"});

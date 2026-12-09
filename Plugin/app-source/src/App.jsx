@@ -4,19 +4,18 @@ import { Helmet } from 'react-helmet';
 import { Toaster } from '@/components/ui/toaster';
 import { DataProvider } from '@/contexts/DataContext';
 import { UserFormProvider } from '@/contexts/UserFormContext';
-import { useAuth } from '@/contexts/SupabaseAuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import Login from '@/pages/Login';
 import AdminView from '@/views/AdminView';
 import EmployeeView from '@/views/EmployeeView';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Unauthorized from '@/pages/Unauthorized';
-import AuthCallback from '@/pages/AuthCallback';
 
 function App() {
   const { user, appUser, loading, authChecked } = useAuth();
   const location = useLocation();
 
-  if (loading || (!authChecked && location.pathname !== '/auth/callback')) {
+  if (loading || !authChecked) {
     return <LoadingSpinner />;
   }
 
@@ -32,7 +31,6 @@ function App() {
         <UserFormProvider>
           <Routes>
             <Route path="/login" element={!user ? <Login /> : <Navigate to="/" />} />
-            <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
             <Route 
               path="/*"

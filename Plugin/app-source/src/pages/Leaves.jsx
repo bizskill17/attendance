@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from '@/components/ui/textarea';
 import { useData } from '@/contexts/DataContext';
 import { toast } from '@/components/ui/use-toast';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 
 const Leaves = () => {
   const { users, leaves, refreshData } = useData();
@@ -63,10 +63,10 @@ const Leaves = () => {
 
     let error;
     if (editingLeave) {
-        const { error: updateError } = await supabase.from('coolzone_leaves').update(formData).eq('id', editingLeave.id);
+        const { error: updateError } = await attendanceApi.update('leaves', editingLeave.id, formData);
         error = updateError;
     } else {
-        const { error: insertError } = await supabase.from('coolzone_leaves').insert(formData);
+        const { error: insertError } = await attendanceApi.insert('leaves', formData);
         error = insertError;
     }
 
@@ -94,7 +94,7 @@ const Leaves = () => {
   };
 
   const handleDelete = async (leaveId) => {
-    const { error } = await supabase.from('coolzone_leaves').delete().eq('id', leaveId);
+    const { error } = await attendanceApi.remove('leaves', leaveId);
     if (error) {
         toast({ title: "Error Deleting Leave", description: error.message, variant: "destructive" });
     } else {

@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useData } from '@/contexts/DataContext';
 import { toast } from '@/components/ui/use-toast';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 
 const DesignationsSettings = () => {
   const { designations, refreshData } = useData();
@@ -31,10 +31,10 @@ const DesignationsSettings = () => {
 
     let error;
     if (editingDesig) {
-      const { error: updateError } = await supabase.from('coolzone_designations').update({ name: desigForm.name, level: desigForm.level }).eq('id', editingDesig.id);
+      const { error: updateError } = await attendanceApi.update('designations', editingDesig.id, { name: desigForm.name, level: desigForm.level });
       error = updateError;
     } else {
-      const { error: insertError } = await supabase.from('coolzone_designations').insert({ name: desigForm.name, level: desigForm.level });
+      const { error: insertError } = await attendanceApi.insert('designations', { name: desigForm.name, level: desigForm.level });
       error = insertError;
     }
     
@@ -55,7 +55,7 @@ const DesignationsSettings = () => {
   };
 
   const handleDesigDelete = async (desigId) => {
-    const { error } = await supabase.from('coolzone_designations').delete().eq('id', desigId);
+    const { error } = await attendanceApi.remove('designations', desigId);
     if(error){
       toast({ title: "Error Deleting Designation", description: error.message, variant: "destructive" });
     } else {

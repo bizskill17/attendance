@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { toast } from '@/components/ui/use-toast';
-import { supabase } from '@/lib/customSupabaseClient';
+import { attendanceApi } from '@/lib/attendanceApi';
 
 const UserFormContext = createContext();
 
@@ -69,7 +69,7 @@ export const UserFormProvider = ({ children }) => {
   };
 
   const handleDelete = async (userId) => {
-    const { error } = await supabase.from('coolzone_users').delete().eq('id', userId);
+    const { error } = await attendanceApi.remove('users', userId);
     if(error) {
       toast({ title: "Error Deleting User", description: error.message, variant: "destructive" });
     } else {
@@ -108,11 +108,11 @@ export const UserFormProvider = ({ children }) => {
 
     let error;
     if (editingUser) {
-      const { error: updateError } = await supabase.from('coolzone_users').update(dataToSave).eq('id', editingUser.id);
+      const { error: updateError } = await attendanceApi.update('users', editingUser.id, dataToSave);
       error = updateError;
     } else {
       const { id, ...insertData } = dataToSave;
-      const { error: insertError } = await supabase.from('coolzone_users').insert(insertData);
+      const { error: insertError } = await attendanceApi.insert('users', insertData);
       error = insertError;
     }
     
@@ -128,7 +128,7 @@ export const UserFormProvider = ({ children }) => {
   
   const addNewDepartment = async () => {
     if (newDepartment.trim() === '') return;
-    const { data, error } = await supabase.from('coolzone_departments').insert({ name: newDepartment.trim(), description: '' }).select().single();
+    const { data, error } = await attendanceApi.insert('departments', { name: newDepartment.trim(), description: '' });
 
     if(error) {
       toast({ title: "Error Adding Department", description: error.message, variant: "destructive" });
@@ -142,7 +142,7 @@ export const UserFormProvider = ({ children }) => {
 
   const addNewDesignation = async () => {
     if (newDesignation.trim() === '') return;
-    const { data, error } = await supabase.from('coolzone_designations').insert({ name: newDesignation.trim(), level: 'Custom' }).select().single();
+    const { data, error } = await attendanceApi.insert('designations', { name: newDesignation.trim(), level: 'Custom' });
     if(error) {
       toast({ title: "Error Adding Designation", description: error.message, variant: "destructive" });
     } else {
