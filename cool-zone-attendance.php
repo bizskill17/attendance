@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.6
+ * Version: 2.1.7
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -220,7 +220,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.6"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.6"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.6"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.7"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.7"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.7"></script></body></html>';
         exit;
     }
 
@@ -270,9 +270,10 @@ final class BizSkill_Attendance_Plugin {
         $profile=$wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE email=%s",$email),ARRAY_A);
         if (!$profile||strtolower(trim((string)$profile['status']))!=='active') self::google_fail('Email not registered or inactive. Contact your administrator.');
         $user=get_user_by('email',$email);
-        if (!empty($profile['wp_user_id'])) {
-            if (!$user || (int)$profile['wp_user_id'] !== (int)$user->ID) self::google_fail('Attendance account link does not match. Contact your administrator.');
-        } else {
+        $previous_id=(int)$profile['wp_user_id'];
+        if (!$user || $previous_id !== (int)$user->ID) {
+            // Repair only missing accounts, never take over a live account with a different email.
+            if ($previous_id && get_user_by('id',$previous_id)) self::google_fail('Attendance account is linked to another existing WordPress account. Contact your administrator.');
             if (!$user) {
                 $id=self::wp_user_for_email($email);
                 if (is_wp_error($id)) self::google_fail('Unable to create login account. Contact your administrator.');
@@ -282,7 +283,9 @@ final class BizSkill_Attendance_Plugin {
             if (user_can($user,'manage_options') && $profile['user_type'] !== 'Admin') self::google_fail('Attendance account role does not match. Contact your administrator.');
             $bound=get_user_meta($user->ID,'bsa_google_sub',true);
             if ($bound && !hash_equals((string)$bound,(string)$info['sub'])) self::google_fail('Google account does not match the linked identity.');
-            $linked=$wpdb->query($wpdb->prepare("UPDATE $table SET wp_user_id=%d WHERE id=%d AND (wp_user_id IS NULL OR wp_user_id=0) AND status=%s",$user->ID,$profile['id'],$profile['status']));
+            $other=$wpdb->get_var($wpdb->prepare("SELECT id FROM $table WHERE wp_user_id=%d AND id<>%d",$user->ID,$profile['id']));
+            if ($other) self::google_fail('WordPress account is already linked to another Attendance user.');
+            $linked=$wpdb->query($wpdb->prepare("UPDATE $table SET wp_user_id=%d WHERE id=%d AND COALESCE(wp_user_id,0)=%d AND status=%s AND email=%s",$user->ID,$profile['id'],$previous_id,$profile['status'],$email));
             if ($linked !== 1) self::google_fail('Unable to link Attendance account. Contact your administrator.');
         }
         if (user_can($user,'manage_options') && $profile['user_type'] !== 'Admin') self::google_fail('Attendance account role does not match. Contact your administrator.');
