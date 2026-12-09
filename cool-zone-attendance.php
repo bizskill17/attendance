@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.7
+ * Version: 2.1.8
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -220,7 +220,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.7"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.7"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.7"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.8"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.8"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.8"></script></body></html>';
         exit;
     }
 
@@ -715,8 +715,33 @@ final class BizSkill_Attendance_Plugin {
                 if (is_wp_error($allowed)) return $allowed;
             }
         }
+        $old_link=0;
+        if ($resource === 'users' && isset($data['email'])) {
+            $previous=$wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE id=%d",$id),ARRAY_A);
+            if (!$previous) return new WP_Error('not_found','User not found.',array('status'=>404));
+            if (!is_email($data['email'])) return new WP_Error('invalid_email','Enter a valid email.',array('status'=>400));
+            if (strcasecmp($previous['email'],$data['email'])!==0 || !($old_account=get_user_by('id',(int)$previous['wp_user_id'])) || strcasecmp($old_account->user_email,$data['email'])!==0) {
+                $old_link=(int)$previous['wp_user_id'];
+                if ($old_link && user_can($old_link,'manage_options')) return new WP_Error('protected_account','Change WordPress administrator emails in WordPress first.',array('status'=>403));
+                $target=get_user_by('email',$data['email']);
+                if ($target && (int)$target->ID!==$old_link) {
+                    return new WP_Error('existing_wp_email','This email belongs to an existing WordPress account. Ask a WordPress administrator to resolve the account link.',array('status'=>409));
+                }
+                $new_id=self::wp_user_for_email($data['email']);
+                if (is_wp_error($new_id)) return $new_id;
+                if (user_can($new_id,'manage_options')) return new WP_Error('protected_account','Cannot link a WordPress administrator account.',array('status'=>403));
+                $other=$wpdb->get_var($wpdb->prepare("SELECT id FROM $table WHERE wp_user_id=%d AND id<>%d",$new_id,$id));
+                if ($other) return new WP_Error('duplicate_account','Account already assigned.',array('status'=>409));
+                $data['wp_user_id']=(int)$new_id;
+                if ($password !== '') $password_user_id=(int)$new_id;
+            }
+        }
         $updated = $wpdb->update($table, $data, array('id'=>$id));
         if ($updated === false) { return new WP_Error('database_update_failed', $wpdb->last_error ?: 'Could not update the record.', array('status'=>400)); }
+        if ($old_link && isset($data['wp_user_id']) && $old_link !== (int)$data['wp_user_id'] && get_user_by('id',$old_link)) {
+            WP_Session_Tokens::get_instance($old_link)->destroy_all();
+        }
+
         if ($password !== '') { wp_set_password($password, (int)$password_user_id); if ((int)$password_user_id === get_current_user_id()) { wp_set_auth_cookie((int)$password_user_id, true, is_ssl()); } }
         if ($resource === 'users' && isset($data['name'])) {
             $wp_user_id = $wpdb->get_var($wpdb->prepare("SELECT wp_user_id FROM $table WHERE id = %d", $id));
