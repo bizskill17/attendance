@@ -1,0 +1,16 @@
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const base=path.resolve(__dirname,'..');
+const php=fs.readFileSync(path.join(base,'cool-zone-attendance/cool-zone-attendance.php'),'utf8');
+assert(php.includes('Plugin Name: Cool Zone Attendance'));
+assert(php.includes("current_user_can('manage_options')"));
+assert(php.includes("settings_fields('cz_attendance')"));
+assert(php.includes('JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT'));
+assert(php.includes("($claims['role'] ?? '') === 'anon'"));
+const data=fs.readFileSync(path.join(base,'app-source/src/contexts/DataContext.jsx'),'utf8');
+assert(!data.includes('generateDummyData'));
+assert(data.includes('if (enabled) fetchData(true)'));
+const client=fs.readFileSync(path.join(base,'app-source/src/lib/customSupabaseClient.js'),'utf8');
+assert(client.includes("flowType: 'pkce'"));
+assert(!client.includes('eyJ'));
+for(const file of ['app.js','app.css'])assert(fs.statSync(path.join(base,'cool-zone-attendance/assets',file)).size>100);
+console.log('Package, settings protection, public-key handling, authorization gate and no-seeding checks passed.');
