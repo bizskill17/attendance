@@ -1,4 +1,4 @@
-# Attendance 2.0.0 — WordPress SQL edition
+# Attendance 2.0.1 — WordPress SQL edition
 
 Install the ZIP through WordPress Plugins and replace the installed version. It creates seven plugin-owned SQL tables using WordPress's existing database connection. No separate database credentials are needed. Existing external data is not imported and existing site content is not migrated.
 
@@ -6,7 +6,7 @@ Open Attendance in WordPress. The signed-in WordPress administrator can open the
 
 Employees sign in using WordPress accounts. Adding an employee links an existing account by email or creates a subscriber account with a random password. Use WordPress Users to set its password, or the Forgot password link. No invitation email is sent automatically. Deleting an Attendance profile does not delete the WordPress account.
 
-The separate Attendance page remains available. The plugin uses authenticated same-origin REST requests and WordPress nonces. Employees can read their own records and punch attendance; administration is restricted to Attendance administrators.
+The Attendance page opens the full-screen app directly, without the theme or an extra Open Attendance link. If this page is selected as the WordPress static homepage, the homepage also opens the app directly. Other pages and Reading settings are unchanged. Existing query-parameter app links remain supported. The plugin uses authenticated same-origin REST requests and WordPress nonces. Employees can read their own records and punch attendance; administration is restricted to Attendance administrators.
 
 Location coordinates remain supported. Automatic street-address lookup is removed, so no location data is sent to an external geocoding service.
 

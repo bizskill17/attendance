@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.0.0
+ * Version: 2.0.1
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -180,14 +180,22 @@ final class BizSkill_Attendance_Plugin {
         echo '<p>Shortcode: <code>[cool_zone_attendance]</code></p></div>';
     }
 
-    public static function app_url() { return add_query_arg('bizskill_attendance_app', '1', home_url('/')); }
+    public static function app_url() {
+        $page_id = (int)get_option(self::PAGE_OPTION);
+        $url = $page_id && get_post_status($page_id) === 'publish' ? get_permalink($page_id) : false;
+        return $url ? $url : add_query_arg('bizskill_attendance_app', '1', home_url('/'));
+    }
 
     public static function shortcode() {
         return '<p><a href="' . esc_url(self::app_url()) . '">Open Attendance</a></p>';
     }
 
     public static function serve_app() {
-        if (!isset($_GET['bizskill_attendance_app']) || (string)$_GET['bizskill_attendance_app'] !== '1') { return; }
+        $legacy_url = isset($_GET['bizskill_attendance_app']) && is_scalar($_GET['bizskill_attendance_app']) && (string)$_GET['bizskill_attendance_app'] === '1';
+        $page_id = (int)get_option(self::PAGE_OPTION);
+        // WordPress also resolves a static front page through is_page().
+        $attendance_page = $page_id > 0 && is_page($page_id) && !is_feed() && !is_embed();
+        if (!$legacy_url && !$attendance_page) { return; }
         if (get_option('bizskill_attendance_schema_version') !== self::SCHEMA_VERSION) { self::install_schema(); }
         status_header(200); nocache_headers();
         header('Content-Type: text/html; charset=UTF-8');
@@ -199,7 +207,7 @@ final class BizSkill_Attendance_Plugin {
             'appUrl' => self::app_url(),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.0.0"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.0.0"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.0.1"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.0.1"></script></body></html>';
         exit;
     }
 
