@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.5
+ * Version: 2.1.6
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -220,7 +220,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.5"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.5"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.5"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.6"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.6"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.6"></script></body></html>';
         exit;
     }
 
@@ -265,9 +265,27 @@ final class BizSkill_Attendance_Plugin {
         $response=wp_remote_get('https://openidconnect.googleapis.com/v1/userinfo',array('timeout'=>15,'redirection'=>0,'headers'=>array('Authorization'=>'Bearer '.$token['access_token'])));
         if (is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200) self::google_fail('Google identity verification failed.');
         $info=json_decode(wp_remote_retrieve_body($response),true); if (($info['email_verified']??false)!==true||empty($info['sub'])||!is_email($info['email']??'')) self::google_fail('A verified Google email is required.');
-        $user=get_user_by('email',$info['email']); global $wpdb; $table=self::table('users');
-        $profile=$user?$wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE wp_user_id=%d AND email=%s",$user->ID,$info['email']),ARRAY_A):null;
-        if (!$profile||strtolower($profile['status'])!=='active') self::google_fail('Email not registered or inactive. Contact your administrator.');
+        global $wpdb; $table=self::table('users');
+        $email=strtolower(trim($info['email']));
+        $profile=$wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE email=%s",$email),ARRAY_A);
+        if (!$profile||strtolower(trim((string)$profile['status']))!=='active') self::google_fail('Email not registered or inactive. Contact your administrator.');
+        $user=get_user_by('email',$email);
+        if (!empty($profile['wp_user_id'])) {
+            if (!$user || (int)$profile['wp_user_id'] !== (int)$user->ID) self::google_fail('Attendance account link does not match. Contact your administrator.');
+        } else {
+            if (!$user) {
+                $id=self::wp_user_for_email($email);
+                if (is_wp_error($id)) self::google_fail('Unable to create login account. Contact your administrator.');
+                $user=get_user_by('id',$id);
+            }
+            if (!$user) self::google_fail('Unable to load login account.');
+            if (user_can($user,'manage_options') && $profile['user_type'] !== 'Admin') self::google_fail('Attendance account role does not match. Contact your administrator.');
+            $bound=get_user_meta($user->ID,'bsa_google_sub',true);
+            if ($bound && !hash_equals((string)$bound,(string)$info['sub'])) self::google_fail('Google account does not match the linked identity.');
+            $linked=$wpdb->query($wpdb->prepare("UPDATE $table SET wp_user_id=%d WHERE id=%d AND (wp_user_id IS NULL OR wp_user_id=0) AND status=%s",$user->ID,$profile['id'],$profile['status']));
+            if ($linked !== 1) self::google_fail('Unable to link Attendance account. Contact your administrator.');
+        }
+        if (user_can($user,'manage_options') && $profile['user_type'] !== 'Admin') self::google_fail('Attendance account role does not match. Contact your administrator.');
         $bound=get_user_meta($user->ID,'bsa_google_sub',true); if ($bound && !hash_equals((string)$bound,(string)$info['sub'])) self::google_fail('Google account does not match the linked identity.');
         if (!$bound) update_user_meta($user->ID,'bsa_google_sub',(string)$info['sub']);
         wp_set_current_user($user->ID); wp_set_auth_cookie($user->ID,false,true); do_action('wp_login',$user->user_login,$user); wp_safe_redirect(self::app_url()); exit;
