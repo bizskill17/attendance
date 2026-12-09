@@ -6,10 +6,10 @@ const Admins = () => {
   return (
     <>
       <Helmet>
-        <title>Admins - Cool Zone Attendance</title>
-        <meta name="description" content="Manage administrator accounts for the Cool Zone attendance system." />
-        <meta property="og:title" content="Admins - Cool Zone Attendance" />
-        <meta property="og:description" content="Manage administrator accounts for the Cool Zone attendance system." />
+        <title>Admins - Attendance</title>
+        <meta name="description" content="Manage administrator accounts for the Attendance system." />
+        <meta property="og:title" content="Admins - Attendance" />
+        <meta property="og:description" content="Manage administrator accounts for the Attendance system." />
       </Helmet>
       <div className="space-y-6">
         <div className="flex items-center justify-between">

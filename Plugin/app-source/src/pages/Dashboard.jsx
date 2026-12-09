@@ -79,16 +79,16 @@ const Dashboard = () => {
   return (
     <>
       <Helmet>
-        <title>Dashboard - Cool Zone Attendance</title>
-        <meta name="description" content="Cool Zone attendance management dashboard with real-time statistics and summaries." />
-        <meta property="og:title" content="Dashboard - Cool Zone Attendance" />
-        <meta property="og:description" content="Cool Zone attendance management dashboard with real-time statistics and summaries." />
+        <title>Dashboard - Attendance</title>
+        <meta name="description" content="Attendance attendance management dashboard with real-time statistics and summaries." />
+        <meta property="og:title" content="Dashboard - Attendance" />
+        <meta property="og:description" content="Attendance attendance management dashboard with real-time statistics and summaries." />
       </Helmet>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold gradient-text">Dashboard</h1>
-            <p className="text-gray-400 mt-2">Welcome to Cool Zone Attendance Management</p>
+            <p className="text-gray-400 mt-2">Welcome to Attendance Management</p>
           </div>
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-2 text-sm text-gray-400"><Calendar className="w-4 h-4" /><span>{new Date().toLocaleDateString()}</span></div>

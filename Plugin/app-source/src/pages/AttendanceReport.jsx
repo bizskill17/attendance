@@ -195,8 +195,8 @@ const AttendanceReport = () => {
   return (
     <>
       <Helmet>
-        <title>Daily Attendance Report - Cool Zone Attendance</title>
-        <meta name="description" content="Generate detailed daily attendance reports with time-in, time-out, and reasons for Cool Zone users." />
+        <title>Daily Attendance Report - Attendance</title>
+        <meta name="description" content="Generate detailed daily attendance reports with time-in, time-out, and reasons for employees." />
       </Helmet>
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">

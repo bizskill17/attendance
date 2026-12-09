@@ -11,8 +11,8 @@ const Unauthorized = () => {
   return (
     <>
       <Helmet>
-        <title>Unauthorized Access - Cool Zone</title>
-        <meta name="description" content="Unauthorized access page for Cool Zone attendance system." />
+        <title>Unauthorized Access - Attendance</title>
+        <meta name="description" content="Unauthorized access page for Attendance system." />
       </Helmet>
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-red-900 to-rose-900">
         <motion.div

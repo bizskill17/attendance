@@ -75,7 +75,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('coolzone_user', JSON.stringify(mockUser));
     
     toast({
-      title: "Welcome to Cool Zone!",
+      title: "Welcome!",
       description: "Successfully logged in with Google.",
     });
     

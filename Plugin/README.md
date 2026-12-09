@@ -1,12 +1,12 @@
-# Cool Zone Attendance — WordPress plugin 1.0.0
+# Attendance — WordPress plugin 1.0.1
 
 This branch adds `Plugin/` only. The existing site, root application and `main` remain untouched.
 
 ## Install
-1. Download `cool-zone-attendance-1.0.0.zip`, then WordPress → Plugins → Add New → Upload Plugin → Activate. Use a separate WordPress installation or staging site first.
-2. Open **Cool Zone Attendance** in WordPress admin. Enter the existing Supabase project URL and its public anon/publishable key (from Supabase project settings). Do not use a service-role/secret key.
+1. Download `bizskill-attendance-1.0.1.zip`, then WordPress → Plugins → Add New → Upload Plugin. WordPress will recognize the existing plugin folder for an upgrade.
+2. Open **Attendance** in WordPress admin. Enter the existing Supabase project URL and its public anon/publishable key (from Supabase project settings). Do not use a service-role/secret key.
 3. Add the exact callback URL shown in that screen to Supabase Authentication → URL Configuration → Redirect URLs. **Add** it; do not replace existing redirects or change the existing Site URL. Existing Google provider configuration stays in Supabase.
-4. Open the automatically created **Cool Zone Attendance** page, or place `[cool_zone_attendance]` on another page. Its link opens the full-screen app. Google sign-in runs at top level, not in an iframe.
+4. Open the automatically created **Attendance** page, or place `[cool_zone_attendance]` on another page. Its link opens the full-screen app. Google sign-in runs at top level, not in an iframe.
 5. Log in with an email already authorized in `coolzone_users`. Admin/Employee access stays the same. WordPress admin access alone does not grant app Admin access.
 
 ## Included

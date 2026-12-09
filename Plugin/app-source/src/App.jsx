@@ -23,10 +23,10 @@ function App() {
   return (
     <>
       <Helmet>
-        <title>Cool Zone Attendance Management</title>
-        <meta name="description" content="Comprehensive attendance management system for Cool Zone organization." />
-        <meta property="og:title" content="Cool Zone Attendance Management" />
-        <meta property="og:description" content="Comprehensive attendance management system for Cool Zone organization." />
+        <title>Attendance Management</title>
+        <meta name="description" content="Comprehensive attendance management system for your organization." />
+        <meta property="og:title" content="Attendance Management" />
+        <meta property="og:description" content="Comprehensive attendance management system for your organization." />
       </Helmet>
       <DataProvider enabled={!!user && !!appUser}>
         <UserFormProvider>

@@ -221,7 +221,7 @@ const EmployeeView = () => {
   return (
     <Layout>
       <Helmet>
-        <title>My Attendance - Cool Zone</title>
+        <title>My Attendance - Attendance</title>
       </Helmet>
       <div className="flex flex-col items-center justify-center pt-20">
         <motion.div 

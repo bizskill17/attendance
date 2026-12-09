@@ -12,8 +12,8 @@ const Settings = () => {
   return (
     <>
       <Helmet>
-        <title>Settings - Cool Zone Attendance</title>
-        <meta name="description" content="Configure Cool Zone attendance system settings including users, departments, designations, and festival management." />
+        <title>Settings - Attendance</title>
+        <meta name="description" content="Configure Attendance system settings including users, departments, designations, and festival management." />
       </Helmet>
       <div className="space-y-6">
         <div>

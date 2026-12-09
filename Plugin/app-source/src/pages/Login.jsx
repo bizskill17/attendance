@@ -11,10 +11,10 @@ const Login = () => {
   return (
     <>
       <Helmet>
-        <title>Login - Cool Zone Attendance</title>
-        <meta name="description" content="Login to Cool Zone attendance management system." />
-        <meta property="og:title" content="Login - Cool Zone Attendance" />
-        <meta property="og:description" content="Login to Cool Zone attendance management system." />
+        <title>Login - Attendance</title>
+        <meta name="description" content="Login to Attendance management system." />
+        <meta property="og:title" content="Login - Attendance" />
+        <meta property="og:description" content="Login to Attendance management system." />
       </Helmet>
       <div className="min-h-[100dvh] flex items-center justify-center overflow-x-hidden px-4 py-6 bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900">
         <motion.div
@@ -31,7 +31,7 @@ const Login = () => {
             </div>
 
             <div>
-              <h1 className="text-xl sm:text-3xl font-bold gradient-text mb-2 break-words">Cool Zone</h1>
+              <h1 className="text-xl sm:text-3xl font-bold gradient-text mb-2 break-words">Attendance</h1>
               <p className="text-xs sm:text-base text-gray-300">Attendance Management System</p>
             </div>
           </div>
@@ -56,7 +56,7 @@ const Login = () => {
           </div>
 
           <div className="mt-5 px-2 text-center text-[10px] leading-relaxed text-gray-400 break-words sm:mt-6 sm:text-xs">
-            Only authorized Cool Zone employees can access this system
+            Only authorized employees can access this system
           </div>
         </motion.div>
       </div>

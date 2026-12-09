@@ -190,8 +190,8 @@ const AttendanceSheet = () => {
   return (
     <>
       <Helmet>
-        <title>Attendance Sheet - Cool Zone Attendance</title>
-        <meta name="description" content="Manage monthly attendance records and automated salary calculations for Cool Zone users." />
+        <title>Attendance Sheet - Attendance</title>
+        <meta name="description" content="Manage monthly attendance records and automated salary calculations for employees." />
       </Helmet>
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">

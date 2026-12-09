@@ -139,10 +139,10 @@ const Leaves = () => {
   return (
     <>
       <Helmet>
-        <title>Leaves - Cool Zone Attendance</title>
-        <meta name="description" content="Manage user leave requests and records for Cool Zone with comprehensive tracking and approval system." />
-        <meta property="og:title" content="Leaves - Cool Zone Attendance" />
-        <meta property="og:description" content="Manage user leave requests and records for Cool Zone with comprehensive tracking and approval system." />
+        <title>Leaves - Attendance</title>
+        <meta name="description" content="Manage user leave requests and records for Attendance with comprehensive tracking and approval system." />
+        <meta property="og:title" content="Leaves - Attendance" />
+        <meta property="og:description" content="Manage user leave requests and records for Attendance with comprehensive tracking and approval system." />
       </Helmet>
       <div className="space-y-6">
         <div className="flex items-center justify-between">

@@ -172,10 +172,10 @@ const Users = () => {
   return (
     <>
       <Helmet>
-        <title>Users - Cool Zone Attendance</title>
-        <meta name="description" content="View and manage Cool Zone users with comprehensive profiles, departments, and salary information." />
-        <meta property="og:title" content="Users - Cool Zone Attendance" />
-        <meta property="og:description" content="View and manage Cool Zone users with comprehensive profiles, departments, and salary information." />
+        <title>Users - Attendance</title>
+        <meta name="description" content="View and manage employees with comprehensive profiles, departments, and salary information." />
+        <meta property="og:title" content="Users - Attendance" />
+        <meta property="og:description" content="View and manage employees with comprehensive profiles, departments, and salary information." />
       </Helmet>
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
