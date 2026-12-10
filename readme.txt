@@ -1,4 +1,4 @@
-Attendance 2.1.55
+Attendance 2.1.56
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -43,3 +43,5 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 2.1.54: Global Sunday Off setting with effective-date history.
 
 2.1.55: Monthly sheet shows CL opening balance, approved usage and pending CL days; no changes to payable salary calculations.
+
+2.1.56: Show a CL opening balance whose effective date is the first day of the selected month.
