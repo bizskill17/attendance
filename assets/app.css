@@ -136,3 +136,6 @@ html[data-bsa-theme] #root [role=tablist] [role=tab]:focus-visible{outline:2px s
 #root .bsa-employee-top > .bsa-employee-panel{padding-top:16px;}
 
 .bsa-date-display{position:relative;display:block;width:100%;color:inherit}.bsa-date-display input[type=date]{width:100%;color:transparent!important}.bsa-date-display input[type=date]::-webkit-datetime-edit{opacity:0}.bsa-date-display input[type=date]:focus{color:inherit!important}.bsa-date-display input[type=date]:focus::-webkit-datetime-edit{opacity:1}.bsa-date-visible{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);pointer-events:none;font-size:.875rem;color:inherit}.bsa-date-display:focus-within .bsa-date-visible{visibility:hidden}
+
+/* 2.1.61: prevent monthly attendance columns and headings from being squeezed */
+#root main .glass-effect.overflow-hidden > .overflow-x-auto > table.w-full.text-sm{width:max-content!important;min-width:100%!important;white-space:nowrap!important;}
