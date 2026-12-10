@@ -856,7 +856,7 @@ final class BizSkill_Attendance_Plugin {
         if (is_wp_error($app_user)) { return $app_user; }
         $resource = $request['table'];
         if ($app_user['userType'] === 'HR') {
-            if (!in_array($resource,array('users'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
+            if (!in_array($resource,array('users','leaves'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
             if ($resource === 'users') {
                 $input = $request->get_json_params() ?: array();
                 if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
@@ -944,7 +944,7 @@ final class BizSkill_Attendance_Plugin {
         if (is_wp_error($app_user)) { return $app_user; }
         $resource = $request['table'];
         if ($app_user['userType'] === 'HR') {
-            if (!in_array($resource,array('users','attendance','leaves'),true)) return new WP_Error('forbidden','HR cannot modify settings.',array('status'=>403));
+            if (!in_array($resource,array('users'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
             if ($resource === 'users') {
                 $input = $request->get_json_params() ?: array();
                 if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
