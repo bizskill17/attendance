@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.65
+ * Version: 2.1.66
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -277,7 +277,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.65"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.65"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.65"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.65"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.65"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.66"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.66"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.66"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.66"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.66"></script></body></html>';
         exit;
     }
 
@@ -398,9 +398,19 @@ final class BizSkill_Attendance_Plugin {
     public static function punch($request) {
         global $wpdb;
         $u=self::current_app_user(); if(is_wp_error($u)) return $u;
+        $hr_punch = $request->get_param('target_user_id') !== null;
+        if ($hr_punch) {
+            if ($u['userType'] !== 'HR') return new WP_Error('forbidden','Only HR can use HR Punch.',array('status'=>403));
+            if (!in_array($request->get_param('action'),array('in','out'),true)) return self::punch_error('Only Punch In and Punch Out are allowed.');
+            $target_id = (int)$request->get_param('target_user_id');
+            $target = $wpdb->get_row($wpdb->prepare('SELECT * FROM '.self::table('users').' WHERE id=%d',$target_id),ARRAY_A);
+            if (!$target || $target['user_type']==='Admin' || user_can((int)$target['wp_user_id'],'manage_options')) return new WP_Error('forbidden','HR cannot punch administrator attendance.',array('status'=>403));
+            $u = self::format_row('users',$target);
+        }
         $uid=(int)$u['id']; $a=self::table('attendance'); $b=self::table('breaks');
         $action=$request->get_param('action'); $lat=$request->get_param('latitude'); $lng=$request->get_param('longitude');
-        if(!is_numeric($lat)||!is_numeric($lng)||abs($lat)>90||abs($lng)>180) return self::punch_error('Valid GPS location required.');
+        if(!$hr_punch && (!is_numeric($lat)||!is_numeric($lng)||abs($lat)>90||abs($lng)>180)) return self::punch_error('Valid GPS location required.');
+        if ($hr_punch) { $lat=null; $lng=null; }
         $lock='bsa_'.md5($a.$uid); if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,5)',$lock))!==1) return self::punch_error('Please retry.');
         try {
             $now=self::ist_now(); $date=$now->format('Y-m-d'); $time=$now->format('H:i:s'); $stamp=$now->format('Y-m-d H:i:s');
@@ -411,13 +421,13 @@ final class BizSkill_Attendance_Plugin {
                 $settings=self::table('settings'); $threshold=json_decode((string)$wpdb->get_var("SELECT setting_value FROM $settings WHERE setting_key='thresholds'"),true);
                 $late=!empty($u['in_time']) && $now->getTimestamp()> (new DateTimeImmutable($date.' '.$u['in_time'],self::ist_zone()))->getTimestamp()+60*(int)($threshold['late']??15);
                 if($late && trim($reason)==='') return self::punch_error('Remarks required for Late Punch In.');
-                $ok=$wpdb->insert($a,array('user_id'=>$uid,'date'=>$date,'status'=>$late?'late':'present','time_in'=>$time,'late_reason'=>$reason,'latitude_in'=>$lat,'longitude_in'=>$lng,'created_at'=>current_time('mysql',true)));
+                $ok=$wpdb->insert($a,array('user_id'=>$uid,'date'=>$date,'status'=>$late?'late':'present','time_in'=>$time,'late_reason'=>$reason,'address_in'=>$hr_punch?'HR Punch':null,'latitude_in'=>$lat,'longitude_in'=>$lng,'created_at'=>current_time('mysql',true)));
             } else {
                 if(!$row||!$row['time_in']||$row['time_out']) return self::punch_error('No active attendance.');
                 $id=(int)$row['id']; $open=$wpdb->get_row($wpdb->prepare("SELECT * FROM $b WHERE attendance_id=%d AND break_in IS NULL",$id),ARRAY_A);
                 if($action==='break_out'&&!$open) $ok=$wpdb->insert($b,array('attendance_id'=>$id,'user_id'=>$uid,'break_out'=>$stamp,'latitude_out'=>$lat,'longitude_out'=>$lng,'created_at'=>current_time('mysql',true)));
                 elseif($action==='break_in'&&$open) $ok=$wpdb->update($b,array('break_in'=>$stamp,'latitude_in'=>$lat,'longitude_in'=>$lng),array('id'=>$open['id']));
-                elseif($action==='out'&&!$open) { $valid=self::remark_validation(array('time_out'=>$time,'early_reason'=>$reason),$u,self::attendance_thresholds()); if(is_wp_error($valid)) return $valid; $ok=$wpdb->update($a,array('time_out'=>$time,'early_reason'=>$reason,'latitude_out'=>$lat,'longitude_out'=>$lng),array('id'=>$id)); }
+                elseif($action==='out'&&!$open) { $valid=self::remark_validation(array('time_out'=>$time,'early_reason'=>$reason),$u,self::attendance_thresholds()); if(is_wp_error($valid)) return $valid; $ok=$wpdb->update($a,array('time_out'=>$time,'early_reason'=>$reason,'address_out'=>$hr_punch?'HR Punch':null,'latitude_out'=>$lat,'longitude_out'=>$lng),array('id'=>$id)); }
                 else return self::punch_error('Invalid action for current attendance status.');
             }
             if($ok===false) return self::punch_error('Could not save attendance.');
