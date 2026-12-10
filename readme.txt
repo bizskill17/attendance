@@ -1,4 +1,4 @@
-Attendance 2.1.63
+Attendance 2.1.64
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -60,5 +60,8 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 = 2.1.62 =
 * Remove Leave Type from employee requests, admin management, leave calculations, and API validation.
 
-= 2.1.63 =
+= 2.1.64 =
 * Restrict HR attendance to own current-day punches and breaks, hide attendance edit/delete, limit HR leave changes to status, and expose General settings read-only.
+
+= 2.1.64 =
+* Removed duplicate HR navigation and added Punch Attendance and Leave buttons.
