@@ -1,4 +1,4 @@
-Attendance 2.1.58
+Attendance 2.1.59
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -49,3 +49,5 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 2.1.57: Monthly attendance sheet shows the effective monthly CL credit from Settings.
 
 2.1.58: Monthly payable days use CL-covered approved leave and absence, capped by the Settings limit and available balance.
+
+2.1.59: Remove the CL calculation note from the Monthly Attendance Sheet.
