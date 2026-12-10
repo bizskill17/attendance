@@ -1,15 +1,43 @@
-# Attendance 2.1.5 — Employee leave requests
+Attendance 2.1.54
+Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
-Install the ZIP through WordPress Plugins and replace the installed version. It creates seven plugin-owned SQL tables using WordPress's existing database connection. No separate database credentials are needed. Existing external data is not imported and existing site content is not migrated.
+Today Summary: live elapsed, break and working hours; final values after punch out.
 
-Open Attendance in WordPress. The signed-in WordPress administrator can open the app immediately; an administrator profile is created on first access. Attendance, leave, department, designation and holiday tables start empty. Add departments, designations and employees in the app.
+2.1.16: IST attendance clock and Indian date/time display.
 
-Employees sign in using WordPress accounts. Adding an employee links an existing account by email or creates a subscriber account with a random password. Set an optional password in Add User or Edit User (minimum 8 characters). Blank preserves an existing password; new accounts receive a random password if blank. Privileged WordPress accounts require WordPress authorization. No invitation email is sent automatically. Deleting an Attendance profile does not delete the WordPress account.
+2.1.17: loading indicators for attendance, server actions, leave submission and report exports.
 
-The Attendance page opens the full-screen app directly, without the theme or an extra Open Attendance link. If this page is selected as the WordPress static homepage, the homepage also opens the app directly. Other pages and Reading settings are unchanged. Existing query-parameter app links remain supported. The plugin uses authenticated same-origin REST requests and WordPress nonces. Employees can read their own records and punch attendance; administration is restricted to Attendance administrators.
+2.1.18: Leave Records document link column.
 
-Location coordinates remain supported. Automatic street-address lookup is removed, so no location data is sent to an external geocoding service.
+2.1.19: Remove redundant admin leave document panel; retain record links.
 
-Build: `cd app-source && npm ci && npm run build`, then `python3 build-zip.py` from Plugin. The original plugin directory is retained for upgrade compatibility. Deactivation does not erase SQL records.
+2.1.20: Visible horizontal and vertical cell borders on application data tables.
 
-Validation: production frontend build, PHP syntax parsing and archive checks. A live WordPress/MySQL installation test is still required before operational use.
+2.1.21: Hide Office Location settings panel without changing stored settings.
+
+2.1.22: Daily attendance date range, date column and range exports; compact responsive toolbar.
+
+2.1.23: Compact daily attendance table and hidden record count.
+
+2.1.24: Remove outer daily attendance filter card border and background.
+
+2.1.25: Compact Users table and borderless single-row toolbar.
+
+2.1.30: Mandatory leave reason in employee and admin forms and server validation.
+
+2.1.31: Lavender default and reset theme; existing saved preferences preserved.
+
+2.1.33: Compact leave toolbar with status counts and filters; remove both leave headings.
+
+2.1.35: Time In reason icon when a saved late reason exists; hover or tap to read.
+
+2.1.36: Palette-aware hover/tap remarks for Time In and Break; optional remarks at Break Out, automatic schema upgrade.
+
+2.1.37: Break icon displays only Break Out and Break In times; removes break remarks prompt and display; preserves existing stored remarks.
+
+2.1.38: Render hover/tap tooltips in document body to avoid table clipping; retain break timestamps and Time In remarks.
+
+2.1.44: Reduce employee dashboard top spacing to 24px.
+2.1.45: Effective-date employee weekly off history and holiday calculation.
+
+2.1.54: Global Sunday Off setting with effective-date history.

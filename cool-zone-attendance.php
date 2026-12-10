@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.13
+ * Version: 2.1.54
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,9 +11,12 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class BizSkill_Attendance_Plugin {
-    const SCHEMA_VERSION = '2.0.2';
+    const SCHEMA_VERSION = '2.1.54';
     const API_NAMESPACE = 'bizskill-attendance/v1';
     const PAGE_OPTION = 'cz_attendance_page_id';
+
+    private static function ist_zone() { return new DateTimeZone('Asia/Kolkata'); }
+    private static function ist_now() { return new DateTimeImmutable('now', self::ist_zone()); }
 
     private static function table($name) {
         global $wpdb;
@@ -34,6 +37,7 @@ final class BizSkill_Attendance_Plugin {
     }
 
     public static function activate() {
+        self::migrate_verified_active_punches();
         self::install_schema();
         $page_id = (int)get_option(self::PAGE_OPTION);
         $page = $page_id ? get_post($page_id) : null;
@@ -48,9 +52,38 @@ final class BizSkill_Attendance_Plugin {
 
     public static function maybe_install_schema() {
         if (get_option('bizskill_attendance_schema_version') !== self::SCHEMA_VERSION) {
+            self::migrate_verified_active_punches();
             self::install_schema();
             // Remove only this plugin's obsolete Supabase connection setting. Existing site content and users remain untouched.
             delete_option('cz_attendance_connection');
+        }
+    }
+
+    private static function migrate_verified_active_punches() {
+        global $wpdb;
+        if (get_option('bizskill_attendance_schema_version') !== '2.1.15') return;
+        $old=wp_timezone(); $ist=self::ist_zone();
+        $a=self::table('attendance'); $b=self::table('breaks');
+        $now=self::ist_now();
+        if ($old->getOffset($now)===$ist->getOffset($now)) return;
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM $a WHERE time_in IS NOT NULL AND time_out IS NULL AND date >= %s",$now->modify('-1 day')->format('Y-m-d')),ARRAY_A);
+        foreach ($rows?:array() as $row) {
+            $start=new DateTimeImmutable($row['date'].' '.$row['time_in'],$old);
+            $created=new DateTimeImmutable($row['created_at'],new DateTimeZone('UTC'));
+            if (abs($start->getTimestamp()-$created->getTimestamp())>5) continue;
+            $start=$start->setTimezone($ist); $date=$start->format('Y-m-d');
+            if ($date!==$now->format('Y-m-d')) continue;
+            if ($wpdb->get_var($wpdb->prepare("SELECT id FROM $a WHERE user_id=%d AND date=%s AND id<>%d",$row['user_id'],$date,$row['id']))) continue;
+            $breaks=$wpdb->get_results($wpdb->prepare("SELECT * FROM $b WHERE attendance_id=%d",$row['id']),ARRAY_A);
+            $wpdb->query('START TRANSACTION');
+            $ok=$wpdb->update($a,array('date'=>$date,'time_in'=>$start->format('H:i:s')),array('id'=>$row['id']));
+            foreach ($breaks?:array() as $br) {
+                if ($ok===false) break;
+                $out=(new DateTimeImmutable($br['break_out'],$old))->setTimezone($ist)->format('Y-m-d H:i:s');
+                $in=$br['break_in']?(new DateTimeImmutable($br['break_in'],$old))->setTimezone($ist)->format('Y-m-d H:i:s'):null;
+                $ok=$wpdb->update($b,array('break_out'=>$out,'break_in'=>$in),array('id'=>$br['id']));
+            }
+            $wpdb->query($ok===false?'ROLLBACK':'COMMIT');
         }
     }
 
@@ -75,6 +108,8 @@ final class BizSkill_Attendance_Plugin {
             department_id bigint(20) unsigned NULL,
             designation_id bigint(20) unsigned NULL,
             joining_date date NULL,
+            weekly_off_history longtext NULL,
+            cl_history longtext NULL,
             address text NULL,
             user_type varchar(20) NOT NULL DEFAULT 'Employee',
             in_time time NULL,
@@ -132,6 +167,23 @@ final class BizSkill_Attendance_Plugin {
             UNIQUE KEY user_attendance_date (user_id,date),
             KEY attendance_date (date)
         ) $charset;");
+        $breaks = self::table('breaks');
+        dbDelta("CREATE TABLE $breaks (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            attendance_id bigint(20) unsigned NOT NULL,
+            user_id bigint(20) unsigned NOT NULL,
+            break_out datetime NOT NULL,
+            break_in datetime NULL,
+            remarks text NULL,
+            latitude_out decimal(10,7) NULL,
+            longitude_out decimal(10,7) NULL,
+            latitude_in decimal(10,7) NULL,
+            longitude_in decimal(10,7) NULL,
+            created_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY attendance_id (attendance_id),
+            KEY user_id (user_id)
+        ) $charset;");
         dbDelta("CREATE TABLE $leaves (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             user_id bigint(20) unsigned NOT NULL,
@@ -154,7 +206,7 @@ final class BizSkill_Attendance_Plugin {
             PRIMARY KEY  (id),
             UNIQUE KEY setting_key (setting_key)
         ) $charset;");
-        if ($wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'attachment'")) {
+        if ($wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'attachment'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'break_in'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'remarks'")) {
             update_option('bizskill_attendance_schema_version', self::SCHEMA_VERSION, false);
         }
     }
@@ -213,6 +265,8 @@ final class BizSkill_Attendance_Plugin {
         global $wpdb;
         $logo_setting = json_decode((string)$wpdb->get_var($wpdb->prepare("SELECT setting_value FROM " . self::table('settings') . " WHERE setting_key = %s", 'company_logo')), true);
         $config = array(
+            'customPalette' => get_option('bsa_custom_palette', null),
+            'colorTheme' => (string)get_option('bsa_color_theme', '9'),
             'companyLogo' => $logo_setting['image'] ?? '',
             'restUrl' => esc_url_raw(rest_url(self::API_NAMESPACE . '/')),
             'nonce' => wp_create_nonce('wp_rest'),
@@ -223,7 +277,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.13"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.13"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.13"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.54"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.54"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.54"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.54"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.54"></script></body></html>';
         exit;
     }
 
@@ -303,6 +357,8 @@ final class BizSkill_Attendance_Plugin {
     }
 
     public static function register_routes() {
+        register_rest_route(self::API_NAMESPACE, '/punch', array('methods'=>'POST','callback'=>array(__CLASS__,'punch'),'permission_callback'=>array(__CLASS__,'logged_in')));
+        register_rest_route(self::API_NAMESPACE, '/break-correction', array('methods'=>'POST','callback'=>array(__CLASS__,'break_correction'),'permission_callback'=>array(__CLASS__,'logged_in')));
         register_rest_route(self::API_NAMESPACE, '/leave-requests', array('methods'=>'GET','callback'=>array(__CLASS__,'leave_requests'),'permission_callback'=>array(__CLASS__,'logged_in')));
         register_rest_route(self::API_NAMESPACE, '/leave-requests', array('methods'=>'POST','callback'=>array(__CLASS__,'submit_leave'),'permission_callback'=>array(__CLASS__,'logged_in')));
         register_rest_route(self::API_NAMESPACE, '/login', array('methods' => 'POST', 'callback' => array(__CLASS__, 'login'), 'permission_callback' => '__return_true'));
@@ -317,6 +373,67 @@ final class BizSkill_Attendance_Plugin {
         register_rest_route(self::API_NAMESPACE, '/settings/(?P<key>[a-zA-Z0-9_-]+)', array('methods' => 'POST', 'callback' => array(__CLASS__, 'save_setting'), 'permission_callback' => array(__CLASS__, 'logged_in')));
     }
 
+    private static function attendance_thresholds() {
+        global $wpdb; $settings=self::table('settings');
+        return json_decode((string)$wpdb->get_var("SELECT setting_value FROM $settings WHERE setting_key='thresholds'"),true) ?: array();
+    }
+    private static function remark_validation($row, $user, $threshold) {
+        foreach (array(array('time_in','in_time','late_reason','late','Late Punch In'),array('time_out','out_time','early_reason','early','Early Punch Out')) as $rule) {
+            list($actual,$scheduled,$reason,$key,$label)=$rule;
+            if (empty($row[$actual]) || empty($user[$scheduled])) continue;
+            $a=strtotime('1970-01-01 '.$row[$actual].' UTC'); $b=strtotime('1970-01-01 '.$user[$scheduled].' UTC');
+            if ($a===false || $b===false) return new WP_Error('invalid_time','Enter valid attendance times.',array('status'=>400));
+            $difference=$key==='late'?$a-$b:$b-$a;
+            if ($difference>60*max(0,(int)($threshold[$key]??15)) && trim((string)($row[$reason]??''))==='') return new WP_Error('required_remark','Remarks required for '.$label.'.',array('status'=>400));
+        }
+        return true;
+    }
+    private static function validate_admin_attendance($row) {
+        global $wpdb; $users=self::table('users');
+        $user=$wpdb->get_row($wpdb->prepare("SELECT * FROM $users WHERE id=%d",(int)($row['user_id']??0)),ARRAY_A);
+        if (!$user) return new WP_Error('invalid_user','Select a valid user.',array('status'=>400));
+        return self::remark_validation($row,$user,self::attendance_thresholds());
+    }
+    private static function punch_error($message) { return new WP_Error('attendance_action', $message, array('status'=>409)); }
+    public static function punch($request) {
+        global $wpdb;
+        $u=self::current_app_user(); if(is_wp_error($u)) return $u;
+        $uid=(int)$u['id']; $a=self::table('attendance'); $b=self::table('breaks');
+        $action=$request->get_param('action'); $lat=$request->get_param('latitude'); $lng=$request->get_param('longitude');
+        if(!is_numeric($lat)||!is_numeric($lng)||abs($lat)>90||abs($lng)>180) return self::punch_error('Valid GPS location required.');
+        $lock='bsa_'.md5($a.$uid); if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,5)',$lock))!==1) return self::punch_error('Please retry.');
+        try {
+            $now=self::ist_now(); $date=$now->format('Y-m-d'); $time=$now->format('H:i:s'); $stamp=$now->format('Y-m-d H:i:s');
+            $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM $a WHERE user_id=%d AND date=%s",$uid,$date),ARRAY_A);
+            $reason=sanitize_text_field((string)$request->get_param('reason'));
+            if($action==='in') {
+                if($row) return self::punch_error('Attendance already exists today.');
+                $settings=self::table('settings'); $threshold=json_decode((string)$wpdb->get_var("SELECT setting_value FROM $settings WHERE setting_key='thresholds'"),true);
+                $late=!empty($u['in_time']) && $now->getTimestamp()> (new DateTimeImmutable($date.' '.$u['in_time'],self::ist_zone()))->getTimestamp()+60*(int)($threshold['late']??15);
+                if($late && trim($reason)==='') return self::punch_error('Remarks required for Late Punch In.');
+                $ok=$wpdb->insert($a,array('user_id'=>$uid,'date'=>$date,'status'=>$late?'late':'present','time_in'=>$time,'late_reason'=>$reason,'latitude_in'=>$lat,'longitude_in'=>$lng,'created_at'=>current_time('mysql',true)));
+            } else {
+                if(!$row||!$row['time_in']||$row['time_out']) return self::punch_error('No active attendance.');
+                $id=(int)$row['id']; $open=$wpdb->get_row($wpdb->prepare("SELECT * FROM $b WHERE attendance_id=%d AND break_in IS NULL",$id),ARRAY_A);
+                if($action==='break_out'&&!$open) $ok=$wpdb->insert($b,array('attendance_id'=>$id,'user_id'=>$uid,'break_out'=>$stamp,'latitude_out'=>$lat,'longitude_out'=>$lng,'created_at'=>current_time('mysql',true)));
+                elseif($action==='break_in'&&$open) $ok=$wpdb->update($b,array('break_in'=>$stamp,'latitude_in'=>$lat,'longitude_in'=>$lng),array('id'=>$open['id']));
+                elseif($action==='out'&&!$open) { $valid=self::remark_validation(array('time_out'=>$time,'early_reason'=>$reason),$u,self::attendance_thresholds()); if(is_wp_error($valid)) return $valid; $ok=$wpdb->update($a,array('time_out'=>$time,'early_reason'=>$reason,'latitude_out'=>$lat,'longitude_out'=>$lng),array('id'=>$id)); }
+                else return self::punch_error('Invalid action for current attendance status.');
+            }
+            if($ok===false) return self::punch_error('Could not save attendance.');
+            return rest_ensure_response(array('success'=>true));
+        } finally { $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock)); }
+    }
+    public static function break_correction($request) {
+        global $wpdb; $u=self::current_app_user(); if(is_wp_error($u)) return $u; $admin=self::require_admin($u); if(is_wp_error($admin)) return $admin;
+        $b=self::table('breaks'); $id=(int)$request->get_param('id'); $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM $b WHERE id=%d",$id),ARRAY_A);
+        $end=(string)$request->get_param('break_in'); $dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$end,self::ist_zone());
+        if(!$row||$row['break_in']||!$dt||$dt->format('Y-m-d H:i:s')!==$end||$end<$row['break_out']||$end>self::ist_now()->format('Y-m-d H:i:s')) return self::punch_error('Invalid break correction.');
+        $a=self::table('attendance'); $att=$wpdb->get_row($wpdb->prepare("SELECT * FROM $a WHERE id=%d",$row['attendance_id']),ARRAY_A);
+        if(!$att||($att['time_out']&&$end>$att['date'].' '.$att['time_out'])) return self::punch_error('Break exceeds attendance.');
+        $ok=$wpdb->query($wpdb->prepare("UPDATE $b SET break_in=%s WHERE id=%d AND break_in IS NULL",$end,$id));
+        return $ok===1?rest_ensure_response(array('success'=>true)):self::punch_error('Break already changed or could not save.');
+    }
     public static function logged_in() { return is_user_logged_in(); }
 
     public static function login($request) {
@@ -370,7 +487,7 @@ final class BizSkill_Attendance_Plugin {
     }
 
     private static function is_app_admin($app_user) {
-        return user_can(wp_get_current_user(), 'manage_options') || ($app_user && $app_user['userType'] === 'Admin');
+        return user_can(wp_get_current_user(), 'manage_options') || ($app_user && in_array($app_user['userType'], array('Admin','HR'), true));
     }
 
     private static function current_app_user() {
@@ -472,6 +589,15 @@ final class BizSkill_Attendance_Plugin {
             'settings' => array(),
         );
         foreach ($read('settings') as $setting) { $data['settings'][$setting['key']] = $setting['value']; }
+        $now=self::ist_now(); $data['server_date']=$now->format('Y-m-d'); $data['server_time']=$now->format('H:i:s');
+        $bt=self::table('breaks'); $where=$admin?'':$wpdb->prepare(' WHERE user_id=%d',$app_user['id']);
+        $group=array(); foreach($wpdb->get_results("SELECT * FROM $bt $where ORDER BY break_out,id",ARRAY_A)?:array() as $br) $group[$br['attendance_id']][]=$br;
+        foreach($data['attendance'] as &$rec) {
+            $rec['breaks']=$group[$rec['id']]??array(); $seconds=0; $rec['active_break']=false;
+            foreach($rec['breaks'] as &$br) { $br['duration_seconds']=$br['break_in']?max(0,(new DateTimeImmutable($br['break_in'],self::ist_zone()))->getTimestamp()-(new DateTimeImmutable($br['break_out'],self::ist_zone()))->getTimestamp()):null; $seconds+=$br['duration_seconds']??0; if(!$br['break_in']) $rec['active_break']=true; } unset($br);
+            if($rec['date']===$data['server_date'] && $rec['timeIn'] && !$rec['timeOut']) { $rec['live_total_seconds']=max(0,$now->getTimestamp()-(new DateTimeImmutable($rec['date'].' '.$rec['timeIn'],self::ist_zone()))->getTimestamp()); $rec['live_break_seconds']=$seconds; foreach($rec['breaks'] as $br) if(!$br['break_in']) $rec['live_break_seconds']+=max(0,$now->getTimestamp()-(new DateTimeImmutable($br['break_out'],self::ist_zone()))->getTimestamp()); } $rec['break_seconds']=$seconds; $rec['total_seconds']=null; $rec['working_seconds']=null;
+            if($rec['timeIn']&&$rec['timeOut']) { $rec['total_seconds']=max(0,(new DateTimeImmutable($rec['date'].' '.$rec['timeOut'],self::ist_zone()))->getTimestamp()-(new DateTimeImmutable($rec['date'].' '.$rec['timeIn'],self::ist_zone()))->getTimestamp()); if(!$rec['active_break']) $rec['working_seconds']=max(0,$rec['total_seconds']-$seconds); }
+        } unset($rec);
         $office = $data['settings']['office_location'] ?? array();
         // Limit uncached lookups per request so historical records cannot stall the page.
         $budget = 3;
@@ -517,7 +643,7 @@ final class BizSkill_Attendance_Plugin {
 
     private static function field_map() {
         return array(
-            'users' => array('name'=>'name','email'=>'email','phone'=>'phone','salary'=>'salary','department_id'=>'department_id','designation_id'=>'designation_id','joiningDate'=>'joining_date','address'=>'address','userType'=>'user_type','in_time'=>'in_time','out_time'=>'out_time','status'=>'status'),
+            'users' => array('name'=>'name','email'=>'email','phone'=>'phone','salary'=>'salary','department_id'=>'department_id','designation_id'=>'designation_id','joiningDate'=>'joining_date','weeklyOffHistory'=>'weekly_off_history','clHistory'=>'cl_history','address'=>'address','userType'=>'user_type','in_time'=>'in_time','out_time'=>'out_time','status'=>'status'),
             'attendance' => array('user_id'=>'user_id','date'=>'date','status'=>'status','timeIn'=>'time_in','timeOut'=>'time_out','lateReason'=>'late_reason','earlyReason'=>'early_reason','latitude_in'=>'latitude_in','longitude_in'=>'longitude_in','address_in'=>'address_in','latitude_out'=>'latitude_out','longitude_out'=>'longitude_out','address_out'=>'address_out'),
             'departments' => array('name'=>'name','description'=>'description'),
             'designations' => array('name'=>'name','level'=>'level'),
@@ -535,7 +661,10 @@ final class BizSkill_Attendance_Plugin {
         foreach (self::field_map()[$resource] as $public => $column) {
             if (array_key_exists($column, $row)) { $out[$public] = $row[$column]; }
         }
+        if ($resource === 'leaves') $out['hasDocument'] = !empty($row['attachment']);
         if ($resource === 'users') {
+            $out['clHistory'] = json_decode($out['clHistory'] ?? '[]', true) ?: array();
+            $out['weeklyOffHistory'] = json_decode($out['weeklyOffHistory'] ?? '[]', true) ?: array();
             if ($out['salary'] === null) { $out['salary'] = ''; }
             $out['department_id'] = $out['department_id'] === null ? '' : (string)$out['department_id'];
             $out['designation_id'] = $out['designation_id'] === null ? '' : (string)$out['designation_id'];
@@ -551,6 +680,29 @@ final class BizSkill_Attendance_Plugin {
         foreach ($map[$resource] as $public => $column) {
             if (!array_key_exists($public, $input)) { continue; }
             $value = $input[$public];
+            if ($public === 'clHistory') {
+                if (!is_array($value)) return new WP_Error('cl_history','Invalid CL history.',array('status'=>400));
+                $history=array();
+                foreach ($value as $entry) {
+                    $date=$entry['date']??'';
+                    if (!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))||isset($history[$date])) return new WP_Error('cl_history','Enter unique valid CL effective dates.',array('status'=>400));
+                    $row=array('date'=>$date);
+                    foreach(array('opening','credit','limit') as $key) { $n=$entry[$key]??null; if(!is_numeric($n)||$n<0||$n>366||floor((float)$n)!=(float)$n) return new WP_Error('cl_history','CL values must be whole numbers between 0 and 366.',array('status'=>400)); $row[$key]=(int)$n; }
+                    $history[$date]=$row;
+                }
+                ksort($history); $out[$column]=wp_json_encode(array_values($history)); continue;
+            }
+            if ($public === 'weeklyOffHistory') {
+                if (!is_array($value)) return new WP_Error('weekly_off','Invalid weekly off history.',array('status'=>400));
+                $history=array();
+                foreach ($value as $entry) {
+                    $date=$entry['date']??''; $days=$entry['days']??null;
+                    if (!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))||!is_array($days)||isset($history[$date])) return new WP_Error('weekly_off','Enter unique valid effective dates and weekly off days.',array('status'=>400));
+                    foreach($days as $day) if(!is_int($day)||$day<0||$day>6) return new WP_Error('weekly_off','Invalid weekday.',array('status'=>400));
+                    $history[$date]=array('date'=>$date,'days'=>array_values(array_unique($days)));
+                }
+                ksort($history); $out[$column]=wp_json_encode(array_values($history)); continue;
+            }
             if ($value === '' || $value === null) { $out[$column] = null; continue; }
             if (in_array($public, array('salary','latitude_in','longitude_in','latitude_out','longitude_out'), true)) {
                 if (!is_numeric($value)) { return new WP_Error('invalid_number', 'Enter a valid number.', array('status' => 400)); }
@@ -605,6 +757,7 @@ final class BizSkill_Attendance_Plugin {
         global $wpdb;
         $data = self::sanitize_record($resource, $input);
         if (is_wp_error($data)) { return $data; }
+        if ($resource === 'leaves' && trim((string)($data['reason'] ?? '')) === '') return new WP_Error('required_reason','Please enter the leave reason.',array('status'=>400));
         if ($resource === 'users') {
             if (empty($data['name']) || empty($data['email']) || empty($data['user_type'])) { return new WP_Error('required_fields', 'Name, email and user type are required.', array('status'=>400)); }
             $password = self::requested_password($input);
@@ -619,6 +772,7 @@ final class BizSkill_Attendance_Plugin {
             $data['wp_user_id'] = (int)$wp_user_id;
         }
         $table = self::table($resource);
+        if ($resource==='attendance') { $valid=self::validate_admin_attendance($data); if(is_wp_error($valid)) return $valid; }
         $data['created_at'] = current_time('mysql', true);
         if ($wpdb->insert($table, $data) === false) {
             return new WP_Error('database_insert_failed', $wpdb->last_error ?: 'Could not save the record.', array('status'=>400));
@@ -644,7 +798,7 @@ final class BizSkill_Attendance_Plugin {
         $sql = "SELECT l.*, u.name AS employee_name FROM $table l LEFT JOIN $users u ON u.id=l.user_id";
         if (!$admin) $sql .= $wpdb->prepare(' WHERE l.user_id=%d', $user['id']);
         $rows = $wpdb->get_results($sql . ' ORDER BY l.id DESC', ARRAY_A);
-        return rest_ensure_response(array('admin'=>$admin,'records'=>$rows ?: array()));
+        return rest_ensure_response(array('admin'=>$admin,'records'=>$rows ?: array(),'clUser'=>$admin?null:$user,'clFestivals'=>$admin?array():$wpdb->get_results('SELECT date FROM '.self::table('festivals'),ARRAY_A),'clPolicy'=>json_decode((string)$wpdb->get_var("SELECT setting_value FROM ".self::table('settings')." WHERE setting_key='cl_policy'"),true),'clDate'=>self::ist_now()->format('Y-m-d')));
     }
 
     public static function submit_leave($request) {
@@ -659,7 +813,8 @@ final class BizSkill_Attendance_Plugin {
         }
         if ($start < (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d')) return new WP_Error('past_date','Leave date must be today or later.',array('status'=>400));
         $type = $input['type'] ?? ''; $reason = sanitize_textarea_field($input['reason'] ?? '');
-        if ($end < $start || !$reason || !in_array($type,array('Casual Leave','Sick Leave','Annual Leave','Other Leave'),true)) return new WP_Error('invalid_leave','Enter valid dates, leave type and reason.',array('status'=>400));
+        if (trim($reason) === '') return new WP_Error('required_reason','Please enter the leave reason.',array('status'=>400));
+        if ($end < $start || !in_array($type,array('Casual Leave','Sick Leave','Annual Leave','Other Leave'),true)) return new WP_Error('invalid_leave','Enter valid dates, leave type and reason.',array('status'=>400));
         $table = self::table('leaves');
         if ($wpdb->get_var($wpdb->prepare("SELECT id FROM $table WHERE user_id=%d AND status IN ('pending','approved') AND start_date<=%s AND end_date>=%s",$user['id'],$end,$start))) return new WP_Error('overlap','A pending or approved leave already overlaps these dates.',array('status'=>409));
         $attachment = $input['attachment'] ?? '';
@@ -679,6 +834,16 @@ final class BizSkill_Attendance_Plugin {
         $app_user = self::current_app_user();
         if (is_wp_error($app_user)) return $app_user;
         $resource = $request['table'];
+        if ($app_user['userType'] === 'HR') {
+            if (!in_array($resource,array('users','attendance','leaves'),true)) return new WP_Error('forbidden','HR cannot modify settings.',array('status'=>403));
+            if ($resource === 'users') {
+                $input = $request->get_json_params() ?: array();
+                if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
+                $target = get_user_by('email',$input['email'] ?? ''); if ($target && user_can($target,'manage_options')) return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
+            }
+        }
+
+        if ($resource==='attendance' && !self::is_app_admin($app_user)) return self::punch_error('Use attendance punch actions.');
         if (!self::is_app_admin($app_user) && ($resource !== 'attendance' || (int)$request->get_param('user_id') !== (int)$app_user['id'])) return new WP_Error('forbidden', 'Access denied.', array('status'=>403));
         if (!isset(self::field_map()[$resource])) { return new WP_Error('invalid_table', 'Unknown record type.', array('status'=>404)); }
         return rest_ensure_response(self::create_record_internal($resource, $request->get_json_params()));
@@ -689,8 +854,19 @@ final class BizSkill_Attendance_Plugin {
         $app_user = self::current_app_user();
         if (is_wp_error($app_user)) { return $app_user; }
         $resource = $request['table'];
+        if ($app_user['userType'] === 'HR') {
+            if (!in_array($resource,array('users','attendance','leaves'),true)) return new WP_Error('forbidden','HR cannot modify settings.',array('status'=>403));
+            if ($resource === 'users') {
+                $input = $request->get_json_params() ?: array();
+                if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
+                global $wpdb; $target = $wpdb->get_row($wpdb->prepare('SELECT user_type,wp_user_id FROM '.self::table('users').' WHERE id=%d',(int)$request['id']),ARRAY_A);
+                if ($target && ($target['user_type']==='Admin' || user_can((int)$target['wp_user_id'],'manage_options'))) return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
+            }
+        }
+
         if (!isset(self::field_map()[$resource])) { return new WP_Error('invalid_table', 'Unknown record type.', array('status'=>404)); }
         $id = (int)$request['id'];
+        if ($resource === 'attendance' && !self::is_app_admin($app_user)) return self::punch_error('Use attendance punch actions.');
         if ($resource === 'attendance' && !self::is_app_admin($app_user)) {
             $owner = $wpdb->get_var($wpdb->prepare('SELECT user_id FROM ' . self::table('attendance') . ' WHERE id = %d', $id));
             if ((int)$owner !== (int)$app_user['id']) { return new WP_Error('forbidden', 'You can update only your own attendance.', array('status'=>403)); }
@@ -700,6 +876,7 @@ final class BizSkill_Attendance_Plugin {
         }
         $data = self::sanitize_record($resource, $request->get_json_params());
         if (is_wp_error($data)) { return $data; }
+        if ($resource === 'leaves' && array_key_exists('reason',$data) && trim((string)$data['reason']) === '') return new WP_Error('required_reason','Please enter the leave reason.',array('status'=>400));
         if ($resource === 'attendance' && !self::is_app_admin($app_user)) {
             $data = array_intersect_key($data, array_flip(array('time_out','early_reason','latitude_out','longitude_out','address_out')));
         }
@@ -709,6 +886,7 @@ final class BizSkill_Attendance_Plugin {
             if ($existing) { return new WP_Error('duplicate_email', 'That email is already in use.', array('status'=>409)); }
         }
         $table = self::table($resource);
+        if ($resource==='attendance') { $previous=$wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE id=%d",$id),ARRAY_A); if(!$previous) return new WP_Error('not_found','Attendance not found.',array('status'=>404)); $valid=self::validate_admin_attendance(array_merge($previous,$data)); if(is_wp_error($valid)) return $valid; }
         $password = '';
         if ($resource === 'users') {
             $password = self::requested_password($request->get_json_params());
@@ -760,11 +938,22 @@ final class BizSkill_Attendance_Plugin {
         $app_user = self::current_app_user();
         if (is_wp_error($app_user)) { return $app_user; }
         $resource = $request['table'];
+        if ($app_user['userType'] === 'HR') {
+            if (!in_array($resource,array('users','attendance','leaves'),true)) return new WP_Error('forbidden','HR cannot modify settings.',array('status'=>403));
+            if ($resource === 'users') {
+                $input = $request->get_json_params() ?: array();
+                if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
+                global $wpdb; $target = $wpdb->get_row($wpdb->prepare('SELECT user_type,wp_user_id FROM '.self::table('users').' WHERE id=%d',(int)$request['id']),ARRAY_A);
+                if ($target && ($target['user_type']==='Admin' || user_can((int)$target['wp_user_id'],'manage_options'))) return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
+            }
+        }
+
         if (!isset(self::field_map()[$resource])) { return new WP_Error('invalid_table', 'Unknown record type.', array('status'=>404)); }
         $id = (int)$request['id'];
         $admin = self::require_admin($app_user);
         if (is_wp_error($admin)) return $admin;
         $deleted = $wpdb->delete(self::table($resource), array('id'=>$id), array('%d'));
+        if ($deleted && $resource==='attendance') $wpdb->delete(self::table('breaks'),array('attendance_id'=>$id));
         if ($deleted === false) { return new WP_Error('database_delete_failed', $wpdb->last_error ?: 'Could not delete the record.', array('status'=>400)); }
         return rest_ensure_response(array('success'=>true));
     }
@@ -772,11 +961,50 @@ final class BizSkill_Attendance_Plugin {
     public static function save_setting($request) {
         global $wpdb;
         $app_user = self::current_app_user();
+        if (!is_wp_error($app_user) && $app_user['userType']==='HR') return new WP_Error('forbidden','HR cannot modify settings.',array('status'=>403));
         $admin = self::require_admin($app_user);
         if (is_wp_error($admin)) { return $admin; }
         $key = sanitize_key($request['key']);
+        if ($key === 'sunday_off') return new WP_Error('retired_setting','Configure weekly offs per user.',array('status'=>400));
         $value = $request->get_param('value');
         if (!$key || !is_array($value)) { return new WP_Error('invalid_setting', 'Invalid setting.', array('status'=>400)); }
+        if ($key === 'sunday_off') {
+            if (!isset($value['yes']) || !is_bool($value['yes'])) return new WP_Error('invalid_sunday_off','Select Yes or No.',array('status'=>400));
+            $table = self::table('settings');
+            $old = json_decode((string)$wpdb->get_var($wpdb->prepare("SELECT setting_value FROM $table WHERE setting_key = %s", $key)),true);
+            $history = $old['history'] ?? array();
+            $today = (new DateTimeImmutable('now',new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+            $history = array_values(array_filter($history,function($entry) use ($today){return $entry['date'] !== $today;}));
+            $history[] = array('date'=>$today,'yes'=>$value['yes']);
+            $value = array('history'=>$history);
+        }
+        if ($key === 'cl_policy') {
+            foreach (array('credit','limit') as $field) {
+                if (!isset($value[$field]) || filter_var($value[$field], FILTER_VALIDATE_INT, array('options'=>array('min_range'=>0,'max_range'=>366)))===false) return new WP_Error('invalid_cl','Enter whole CL values from 0 to 366.',array('status'=>400));
+            }
+            $table=self::table('settings');
+            $old=json_decode((string)$wpdb->get_var($wpdb->prepare("SELECT setting_value FROM $table WHERE setting_key=%s",$key)),true);
+            $today=self::ist_now()->format('Y-m-d');
+            $history=array_values(array_filter($old['history']??array(),function($entry) use ($today){return $entry['date']!==$today;}));
+            $history[]=array('date'=>$today,'credit'=>(int)$value['credit'],'limit'=>(int)$value['limit']);
+            $value=array('history'=>$history);
+        }
+        if ($key === 'thresholds') {
+            foreach (array('in_time','out_time') as $field) {
+                if (!isset($value[$field]) || !is_string($value[$field]) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$value[$field])) return new WP_Error('invalid_time','Enter valid office timings.',array('status'=>400));
+            }
+            foreach (array('late','early') as $field) {
+                if (!isset($value[$field]) || filter_var($value[$field],FILTER_VALIDATE_INT,array('options'=>array('min_range'=>0,'max_range'=>1440)))===false) return new WP_Error('invalid_grace','Enter valid grace minutes.',array('status'=>400));
+                $value[$field]=(int)$value[$field];
+            }
+        }
+        if ($key === 'color_theme') {
+            $theme = $value['theme'] ?? null;
+            if (!is_string($theme) || !in_array($theme, array_merge(array_map('strval', range(0,23)), array('custom')), true)) return new WP_Error('invalid_theme','Invalid theme.',array('status'=>400));
+            if ($theme === 'custom') { $palette = $value['palette'] ?? null; if (!is_array($palette) || count($palette)!==6 || array_filter($palette, function($c){return !is_string($c)||!preg_match('/^#[0-9a-fA-F]{6}$/D',$c);})) return new WP_Error('invalid_palette','Invalid palette.',array('status'=>400)); update_option('bsa_custom_palette',array_values($palette),false); }
+            update_option('bsa_color_theme', $theme, false);
+            return rest_ensure_response(array('key'=>$key,'value'=>array('theme'=>$theme)));
+        }
         if ($key === 'google_login') {
             if (!current_user_can('manage_options')) return new WP_Error('forbidden','Only WordPress administrators can configure Google login.',array('status'=>403));
             $result=self::google_save($value['client_id']??'', $value['client_secret']??'');
