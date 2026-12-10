@@ -722,7 +722,7 @@ final class BizSkill_Attendance_Plugin {
                 $out[$column] = sanitize_text_field((string)$value);
             }
         }
-        if ($resource === 'leaves') $out['type'] = ''; // Legacy database column; Leave Type is no longer part of the plugin.
+        if ($resource === 'leaves') $out['type'] = ''; // Legacy database column retained blank for compatibility.
         return $out;
     }
 
