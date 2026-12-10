@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.64
+ * Version: 2.1.65
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -277,7 +277,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.64"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.64"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.64"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.64"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.64"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.65"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.65"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.65"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.65"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.65"></script></body></html>';
         exit;
     }
 
@@ -836,7 +836,7 @@ final class BizSkill_Attendance_Plugin {
         if (is_wp_error($app_user)) return $app_user;
         $resource = $request['table'];
         if ($app_user['userType'] === 'HR') {
-            if (!in_array($resource,array('users','leaves'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
+            if (!in_array($resource,array('users','leaves','designations','festivals'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
             if ($resource === 'users') {
                 $input = $request->get_json_params() ?: array();
                 if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
@@ -856,7 +856,7 @@ final class BizSkill_Attendance_Plugin {
         if (is_wp_error($app_user)) { return $app_user; }
         $resource = $request['table'];
         if ($app_user['userType'] === 'HR') {
-            if (!in_array($resource,array('users','leaves'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
+            if (!in_array($resource,array('users','leaves','designations','festivals'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
             if ($resource === 'users') {
                 $input = $request->get_json_params() ?: array();
                 if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
@@ -944,7 +944,7 @@ final class BizSkill_Attendance_Plugin {
         if (is_wp_error($app_user)) { return $app_user; }
         $resource = $request['table'];
         if ($app_user['userType'] === 'HR') {
-            if (!in_array($resource,array('users'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
+            if (!in_array($resource,array('users','designations','festivals'),true)) return new WP_Error('forbidden','HR cannot modify this record.',array('status'=>403));
             if ($resource === 'users') {
                 $input = $request->get_json_params() ?: array();
                 if (($input['userType'] ?? '') === 'Admin') return new WP_Error('forbidden','HR cannot manage administrators.',array('status'=>403));
