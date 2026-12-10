@@ -1,4 +1,4 @@
-Attendance 2.1.64
+Attendance 2.1.65
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -65,3 +65,6 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 
 = 2.1.64 =
 * Removed duplicate HR navigation and added Punch Attendance and Leave buttons.
+
+= 2.1.65 =
+* HR Settings now shows Users, Designations and Festivals; General is hidden.
