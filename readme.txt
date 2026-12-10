@@ -1,4 +1,4 @@
-Attendance 2.1.60
+Attendance 2.1.61
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -52,4 +52,7 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 
 2.1.59: Remove the CL calculation note from the Monthly Attendance Sheet.
 
-2.1.60: Keep Monthly Attendance Sheet columns readable with a wider horizontally scrollable table.
+2.1.61: Keep Monthly Attendance Sheet columns readable with a wider horizontally scrollable table.
+
+= 2.1.61 =
+* Keep monthly sheet headers and values on one line and size the table to its content so columns remain readable while horizontally scrolling.
