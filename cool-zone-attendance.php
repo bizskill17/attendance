@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.67
+ * Version: 2.1.68
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class BizSkill_Attendance_Plugin {
-    const SCHEMA_VERSION = '2.1.54';
+    const SCHEMA_VERSION = '2.1.68';
     const API_NAMESPACE = 'bizskill-attendance/v1';
     const PAGE_OPTION = 'cz_attendance_page_id';
 
@@ -154,6 +154,7 @@ final class BizSkill_Attendance_Plugin {
             time_in time NULL,
             time_out time NULL,
             late_reason text NULL,
+            rejection_remarks text NULL,
             attachment longtext NULL,
             early_reason text NULL,
             latitude_in decimal(10,7) NULL,
@@ -206,7 +207,7 @@ final class BizSkill_Attendance_Plugin {
             PRIMARY KEY  (id),
             UNIQUE KEY setting_key (setting_key)
         ) $charset;");
-        if ($wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'attachment'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'break_in'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'remarks'")) {
+        if ($wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'attachment'") && $wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'rejection_remarks'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'break_in'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'remarks'")) {
             update_option('bizskill_attendance_schema_version', self::SCHEMA_VERSION, false);
         }
     }
@@ -277,7 +278,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.67"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.67"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.67"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.67"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.67"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.68"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.68"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.68"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.68"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.68"></script></body></html>';
         exit;
     }
 
@@ -658,7 +659,7 @@ final class BizSkill_Attendance_Plugin {
             'departments' => array('name'=>'name','description'=>'description'),
             'designations' => array('name'=>'name','level'=>'level'),
             'festivals' => array('name'=>'name','date'=>'date','type'=>'type'),
-            'leaves' => array('user_id'=>'user_id','startDate'=>'start_date','endDate'=>'end_date','reason'=>'reason','status'=>'status'),
+            'leaves' => array('user_id'=>'user_id','startDate'=>'start_date','endDate'=>'end_date','reason'=>'reason','rejectionRemarks'=>'rejection_remarks','status'=>'status'),
         );
     }
 
@@ -726,7 +727,7 @@ final class BizSkill_Attendance_Plugin {
                 $email = sanitize_email((string)$value);
                 if (!$email || !is_email($email)) { return new WP_Error('invalid_email', 'Enter a valid email address.', array('status' => 400)); }
                 $out[$column] = $email;
-            } elseif (in_array($public, array('address','address_in','address_out','description','reason','lateReason','earlyReason'), true)) {
+            } elseif (in_array($public, array('address','address_in','address_out','description','reason','rejectionRemarks','lateReason','earlyReason'), true)) {
                 $out[$column] = sanitize_textarea_field((string)$value);
             } else {
                 $out[$column] = sanitize_text_field((string)$value);
@@ -784,6 +785,7 @@ final class BizSkill_Attendance_Plugin {
         }
         $table = self::table($resource);
         if ($resource==='attendance') { $valid=self::validate_admin_attendance($data); if(is_wp_error($valid)) return $valid; }
+        if ($resource==='leaves' && ($data['status'] ?? '')==='rejected' && trim((string)($data['rejection_remarks'] ?? ''))==='') return new WP_Error('required_remarks','Enter rejection remarks.',array('status'=>400));
         $data['created_at'] = current_time('mysql', true);
         if ($wpdb->insert($table, $data) === false) {
             return new WP_Error('database_insert_failed', $wpdb->last_error ?: 'Could not save the record.', array('status'=>400));
@@ -875,7 +877,7 @@ final class BizSkill_Attendance_Plugin {
             }
             if ($resource === 'leaves') {
                 $input = $request->get_json_params() ?: array();
-                if (array_keys($input) !== array('status') || !in_array($input['status'] ?? '', array('pending','approved','rejected'), true)) return new WP_Error('forbidden','HR may update only leave status.',array('status'=>403));
+                if (array_diff(array_keys($input),array('status','rejectionRemarks')) || !in_array($input['status'] ?? '', array('approved','rejected'), true)) return new WP_Error('forbidden','HR may update only leave status.',array('status'=>403));
             }
         }
 
@@ -933,7 +935,15 @@ final class BizSkill_Attendance_Plugin {
                 if ($password !== '') $password_user_id=(int)$new_id;
             }
         }
-        $updated = $wpdb->update($table, $data, array('id'=>$id));
+        if ($resource === 'leaves' && isset($data['status'])) {
+            if (!in_array($data['status'],array('pending','approved','rejected'),true)) return new WP_Error('invalid_status','Invalid leave status.',array('status'=>400));
+            if ($data['status']==='rejected' && trim((string)($data['rejection_remarks'] ?? ''))==='') return new WP_Error('required_remarks','Enter rejection remarks.',array('status'=>400));
+            if ($data['status']!=='rejected') $data['rejection_remarks']=null;
+        }
+        $where=array('id'=>$id);
+        if ($resource==='leaves' && $app_user['userType']==='HR') $where['status']='pending';
+        $updated = $wpdb->update($table, $data, $where);
+        if ($resource==='leaves' && $app_user['userType']==='HR' && $updated===0) return new WP_Error('leave_locked','Only pending leave requests can be updated by HR.',array('status'=>409));
         if ($updated === false) { return new WP_Error('database_update_failed', $wpdb->last_error ?: 'Could not update the record.', array('status'=>400)); }
         if ($old_link && isset($data['wp_user_id']) && $old_link !== (int)$data['wp_user_id'] && get_user_by('id',$old_link)) {
             WP_Session_Tokens::get_instance($old_link)->destroy_all();
