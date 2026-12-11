@@ -1,4 +1,4 @@
-Attendance 2.1.68
+Attendance 2.1.69
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -76,3 +76,5 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 * Removed Google Login Settings panel from the app Settings view.
 
 2.1.68: Lock finalized HR leave decisions; require rejection remarks and display them in leave records.
+
+2.1.69: Repair missing rejection_remarks database column during upgrade.

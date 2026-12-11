@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.68
+ * Version: 2.1.69
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class BizSkill_Attendance_Plugin {
-    const SCHEMA_VERSION = '2.1.68';
+    const SCHEMA_VERSION = '2.1.69';
     const API_NAMESPACE = 'bizskill-attendance/v1';
     const PAGE_OPTION = 'cz_attendance_page_id';
 
@@ -192,6 +192,7 @@ final class BizSkill_Attendance_Plugin {
             end_date date NOT NULL,
             type varchar(100) NOT NULL,
             reason text NULL,
+            rejection_remarks text NULL,
             attachment longtext NULL,
             status varchar(30) NOT NULL DEFAULT 'pending',
             created_at datetime NOT NULL,
@@ -207,6 +208,9 @@ final class BizSkill_Attendance_Plugin {
             PRIMARY KEY  (id),
             UNIQUE KEY setting_key (setting_key)
         ) $charset;");
+        if (!$wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'rejection_remarks'")) {
+            $wpdb->query("ALTER TABLE `$leaves` ADD COLUMN rejection_remarks text NULL");
+        }
         if ($wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'attachment'") && $wpdb->get_var("SHOW COLUMNS FROM `$leaves` LIKE 'rejection_remarks'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'break_in'") && $wpdb->get_var("SHOW COLUMNS FROM `$breaks` LIKE 'remarks'")) {
             update_option('bizskill_attendance_schema_version', self::SCHEMA_VERSION, false);
         }
@@ -278,7 +282,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.68"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.68"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.68"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.68"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.68"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.69"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.69"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.69"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.69"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.69"></script></body></html>';
         exit;
     }
 
