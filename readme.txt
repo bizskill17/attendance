@@ -1,4 +1,4 @@
-Attendance 2.1.71
+Attendance 2.1.72
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -82,3 +82,5 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 2.1.70: Hide festival type in add/edit forms; retain existing stored types.
 
 2.1.71: Searchable application dropdowns, preserving disabled states.
+
+2.1.72: Remove arrow from searchable dropdowns.
