@@ -139,3 +139,6 @@ html[data-bsa-theme] #root [role=tablist] [role=tab]:focus-visible{outline:2px s
 
 /* 2.1.61: prevent monthly attendance columns and headings from being squeezed */
 #root main .glass-effect.overflow-hidden > .overflow-x-auto > table.w-full.text-sm{width:max-content!important;min-width:100%!important;white-space:nowrap!important;}
+
+/* Date field readability and right aligned calendar */
+input[type="date"]{position:relative;box-sizing:border-box;min-width:0;padding-right:36px!important;color:var(--bsa-fg,#24534f)!important;-webkit-text-fill-color:var(--bsa-fg,#24534f);color-scheme:light}input[type="date"]::-webkit-calendar-picker-indicator{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;cursor:pointer;opacity:1}input[type="date"]::-webkit-datetime-edit{padding:0;opacity:1!important}.bsa-date-display input[type="date"]{color:var(--bsa-fg,#24534f)!important}.bsa-date-display .bsa-date-visible{display:none}.bsa-date-display input[type="date"]::-webkit-datetime-edit{opacity:1!important}
