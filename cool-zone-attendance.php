@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Attendance
  * Description: Employee attendance, leave and reporting using this WordPress site's SQL database.
- * Version: 2.1.73
+ * Version: 2.1.74
  * Author: BizSkill
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class BizSkill_Attendance_Plugin {
-    const SCHEMA_VERSION = '2.1.73';
+    const SCHEMA_VERSION = '2.1.74';
     const API_NAMESPACE = 'bizskill-attendance/v1';
     const PAGE_OPTION = 'cz_attendance_page_id';
 
@@ -24,6 +24,7 @@ final class BizSkill_Attendance_Plugin {
     }
 
     public static function boot() {
+        add_action('admin_post_bsa_excel_download', array(__CLASS__, 'excel_download'));
         add_action('plugins_loaded', array(__CLASS__, 'maybe_install_schema'));
         add_action('init', array(__CLASS__, 'register_shortcode'));
         add_action('init', array(__CLASS__, 'update_launcher_page'), 20);
@@ -34,6 +35,24 @@ final class BizSkill_Attendance_Plugin {
         add_action('wp_ajax_nopriv_bizskill_attendance_nonce', array(__CLASS__, 'refresh_nonce'));
         add_action('rest_api_init', array(__CLASS__, 'register_routes'));
         add_action('template_redirect', array(__CLASS__, 'serve_app'), 0);
+    }
+
+    public static function excel_download() {
+        $user=self::current_app_user();
+        if (is_wp_error($user) || !self::is_app_admin($user)) wp_die('Forbidden', '', array('response'=>403));
+        check_admin_referer('bsa_excel_download');
+        $name=sanitize_file_name(wp_unslash($_POST['filename'] ?? 'Attendance.xlsx'));
+        $payload=wp_unslash($_POST['payload'] ?? '');
+        if (!is_string($payload) || strlen($payload)>16000000) wp_die('Invalid export', '', array('response'=>400));
+        $bytes=base64_decode($payload,true);
+        if (!$bytes || substr($bytes,0,4)!=="PK\x03\x04" || !preg_match('/\.xlsx$/i',$name)) wp_die('Invalid Excel file', '', array('response'=>400));
+        while (ob_get_level()) { if (!ob_end_clean()) break; }
+        nocache_headers();
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="'.$name.'"');
+        header('Content-Length: '.strlen($bytes));
+        echo $bytes;
+        exit;
     }
 
     public static function activate() {
@@ -275,6 +294,8 @@ final class BizSkill_Attendance_Plugin {
             'companyLogo' => $logo_setting['image'] ?? '',
             'restUrl' => esc_url_raw(rest_url(self::API_NAMESPACE . '/')),
             'nonce' => wp_create_nonce('wp_rest'),
+            'excelUrl' => admin_url('admin-post.php'),
+            'excelNonce' => wp_create_nonce('bsa_excel_download'),
             'nonceUrl' => admin_url('admin-ajax.php?action=bizskill_attendance_nonce'),
             'appUrl' => self::app_url(),
             'googleUrl' => admin_url('admin-post.php?action=bsa_google_start'),
@@ -282,7 +303,7 @@ final class BizSkill_Attendance_Plugin {
             'googleConfigured' => (bool)get_option('bsa_google_client_id') && (bool)get_option('bsa_google_secret'),
             'passwordResetUrl' => wp_lostpassword_url(self::app_url()),
         );
-        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.73"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.73"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.73"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.73"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.73"></script></body></html>';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Attendance</title><link rel="stylesheet" href="' . esc_url(plugins_url('assets/app.css', __FILE__)) . '?ver=2.1.74"></head><body><div id="root"></div><script>window.CZ_ATTENDANCE_CONFIG=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';document.documentElement.dataset.bsaTheme=window.CZ_ATTENDANCE_CONFIG.colorTheme;</script><script>(function(){var labels=["View and manage attendance for a specific day","View, manage, and mark attendance for users","Manage user leave requests and records","View monthly attendance summaries and calculate salaries"];function clean(){document.querySelectorAll("#root nav a span.gradient-text").forEach(function(p){if(p.textContent.trim()==="Attendance")p.style.display="none";});document.querySelectorAll("#root p").forEach(function(p){if(labels.indexOf(p.textContent.trim())!==-1)p.style.display="none";});}new MutationObserver(clean).observe(document.getElementById("root"),{childList:true,subtree:true});})();</script><script src="' . esc_url(plugins_url('assets/busy.js', __FILE__)) . '?ver=2.1.74"></script><script src="' . esc_url(plugins_url('assets/palette.js', __FILE__)) . '?ver=2.1.74"></script><script type="module" src="' . esc_url(plugins_url('assets/app.js', __FILE__)) . '?ver=2.1.74"></script><script defer src="' . esc_url(plugins_url('assets/leave-requests.js', __FILE__)) . '?ver=2.1.74"></script></body></html>';
         exit;
     }
 
