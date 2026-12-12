@@ -1,4 +1,4 @@
-Attendance 2.1.82
+Attendance 2.1.83
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -83,24 +83,26 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 
 2.1.71: Searchable application dropdowns, preserving disabled states.
 
-2.1.82: Remove arrow from searchable dropdowns.
+2.1.83: Remove arrow from searchable dropdowns.
 
-2.1.82: Fix Excel download and remove Monthly Sheet PDF button.
+2.1.83: Fix Excel download and remove Monthly Sheet PDF button.
 
-2.1.82: Direct HTTP attachment download for Excel exports.
+2.1.83: Direct HTTP attachment download for Excel exports.
 
-2.1.82: Require remarks for late and early punches in Users view.
+2.1.83: Require remarks for late and early punches in Users view.
 
-2.1.82: Show punch-out remarks and label both remarks in daily Excel and PDF exports.
+2.1.83: Show punch-out remarks and label both remarks in daily Excel and PDF exports.
 
-2.1.82: Fix searchable dropdown overlay and viewport positioning.
+2.1.83: Fix searchable dropdown overlay and viewport positioning.
 
-2.1.82: Right-align and style Add CL Schedule button.
+2.1.83: Right-align and style Add CL Schedule button.
 
-2.1.82: Calculate Pending CL as Opening plus Credit minus Used.
+2.1.83: Calculate Pending CL as Opening plus Credit minus Used.
 
-2.1.82: Correct dropdown positioning inside modal dialogs.
+2.1.83: Correct dropdown positioning inside modal dialogs.
 
-2.1.82: Hide status on new leave form and enforce pending status on creation.
+2.1.83: Hide status on new leave form and enforce pending status on creation.
 
-2.1.82: Improve date field visibility and right-align calendar icons.
+2.1.83: Improve date field visibility and right-align calendar icons.
+
+2.1.83: Display user roles as plain colored text.
