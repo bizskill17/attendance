@@ -1,4 +1,4 @@
-Attendance 2.1.74
+Attendance 2.1.75
 Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
@@ -83,8 +83,10 @@ Today Summary: live elapsed, break and working hours; final values after punch o
 
 2.1.71: Searchable application dropdowns, preserving disabled states.
 
-2.1.74: Remove arrow from searchable dropdowns.
+2.1.75: Remove arrow from searchable dropdowns.
 
-2.1.74: Fix Excel download and remove Monthly Sheet PDF button.
+2.1.75: Fix Excel download and remove Monthly Sheet PDF button.
 
-2.1.74: Direct HTTP attachment download for Excel exports.
+2.1.75: Direct HTTP attachment download for Excel exports.
+
+2.1.75: Require remarks for late and early punches in Users view.
