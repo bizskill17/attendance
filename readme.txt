@@ -1,4 +1,4 @@
-Attendance 2.2.13
+Attendance 2.2.14
 
 Administrators can access Salary Structure through HR & Pay and payroll
 settings through Settings. The WordPress
