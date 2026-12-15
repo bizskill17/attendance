@@ -505,7 +505,7 @@ function BsaSearchNative({value,disabled,onChange,children,className,id,placehol
 }
 
 window.BsaPDF=gt;
-const bsaPayCols=[["breakMinutes","Break"],["paid","PL"],["unpaid","UL"],["short","Short WH"],["excess","Excess WH"],["ot","OT INR"],["fine","Fine INR"]];
+const bsaPayCols=[["breakMinutes","Break"],["paid","PL"],["unpaid","UL"],["short","Short WH"],["excess","Excess WH"],["ot","OT"],["fine","Fine"]];
 function bsaUsePayroll(year,month,...deps){
  const [rows,set]=j.useState({});
  j.useEffect(()=>{let active=true;const cfg=window.CZ_ATTENDANCE_CONFIG;
@@ -546,6 +546,7 @@ function BsaSheetScroll({children}) {
 function bsaSheetValue(key,value) {
  if(value==null)return "…";
  if(key==="breakMinutes")return value+"m";
+ if(key==="ot"||key==="fine")return "₹"+value.toLocaleString("en-IN",{maximumFractionDigits:2});
  return bsaWorkHours(key,Number(value.toFixed(2)));
 }
 
