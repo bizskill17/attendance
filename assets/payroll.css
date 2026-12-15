@@ -177,13 +177,3 @@ html[data-bsa-theme] .bsa-hr-launch {
     font-size: 18px;
   }
 }
-
-#bsa-payroll input[type="number"][name="days"] {
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-#bsa-payroll input[name="days"]::-webkit-inner-spin-button,
-#bsa-payroll input[name="days"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}

@@ -207,3 +207,13 @@ input[type="date"]{position:relative;box-sizing:border-box;min-width:0;padding-r
 }
 
 #root .bsa-monthly table .bsa-leave-cell {color:var(--bsa-fg,inherit)!important}
+
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

@@ -1,4 +1,4 @@
-Attendance 2.2.17
+Attendance 2.2.18
 
 HR & Pay opens a full page. Refresh keeps the selected employee, year, month
 and section for the signed-in user. On small screens swipe the section bar
