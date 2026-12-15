@@ -1,5 +1,63 @@
-Attendance 2.1.83
-Upgrade existing plugin using WordPress Plugins > Add New > Upload Plugin. Automatic schema upgrade adds breaks table. Existing salary calculation remains day-based. Live WordPress testing required.
+Attendance 2.2.0
+
+HR & Pay opens the employee and payroll dashboard. Administrators can also open
+Salary structure from Users, and Payroll settings from Settings. The WordPress
+plugin runs the files in assets directly. The old Vite source does not build them.
+
+Upgrade on staging first. Back up the database and current plugin folder. Keep the
+same plugin directory and the main file cool-zone-attendance.php. Include both
+payroll-api.php and payroll-engine.php alongside it and the complete assets folder.
+The plugin adds a prefixed bizskill_attendance_payroll table. Row zero holds policy,
+and each employee has one ledger row. No existing attendance data is imported or
+replaced. Existing blank leave types are treated as casual leave.
+
+Build an uploadable archive from the Plugin branch using the installed folder name
+in place of attendance/ if different.
+git archive --format=zip --prefix=attendance/ -o attendance.zip HEAD -- cool-zone-attendance.php payroll-api.php payroll-engine.php readme.txt assets
+
+Before running payroll
+- Set company name, address and logo. Review expense categories and access.
+- Add a salary revision per employee, effective on the first day of a month.
+  Basic + DA and allowances determine gross. The original user salary provides
+  an estimate only until a structure exists. A same-month edit keeps its history.
+- Check shift times, joining date and weekly offs. Same-day shifts only.
+  Attendance takes priority over holidays, weekly offs and approved leave.
+  No calendar date earns more than one day. Unrecorded workdays count as absent.
+- CL uses existing schedules for approved casual leave. PL is separate, defaults
+  to zero credit, and carries forward from the previous approved month. Excess
+  PL and CL count as UL. Admin approves on-demand encashment on the dashboard.
+- Calendar days and gross with eight hours per day are defaults. Fixed 26
+  subtracts 1/26 of gross per unpaid calendar day, floored at zero. The selected
+  rate basis applies to OT, fines and leave encashment.
+- OT and fines require both policy and individual activation. Review legality
+  first. Early OT counts all worked minutes before shift. Default post-shift
+  OT deducts grace then uses the slab reached by actual post-shift work.
+  Breaks are excluded. The higher of late and early-exit deductions applies
+  once, capped at a day. Short and excess minutes do not trigger deductions.
+- Statutory rules start disabled. Verify PF and ESIC eligibility, employee
+  rates, bases and limits, and enter applicable PT thresholds in ascending
+  order. PT uses earned wages and the highest qualifying threshold. These
+  settings are for one organisation and one PT schedule, with individual
+  eligibility flags. They do not calculate employer contributions or file returns.
+- HR can prepare payroll and review attendance exceptions. Admin controls
+  optional HR claim processing and payroll visibility. Existing HR access to
+  user salary and monthly attendance reporting continues. Only admin approves
+  payroll, records payment, sets policy and revises structures.
+- Mark advances paid only after disbursal. Selected month starts recovery.
+  Record separate expense reimbursements or allocate to payroll once. Payroll
+  approval posts recoveries and reserves expenses. Recording payment completes
+  reimbursement. The plugin records payments and does not transfer funds.
+- Review a draft per employee. Regenerate after input changes. Approve after
+  month end in order. First approval closes earlier source periods too. There
+  is no reopening workflow. Review the first period carefully. Paid and
+  approved slips are available to the employee. PDF files use a rendered image.
+- Run php tests/payroll.php for isolated regression checks. On staging verify
+  WordPress role mapping, REST nonce handling, database locks, concurrent
+  updates, existing reports, PDF and Excel downloads and mobile punching.
+  Reconcile a sample period with approved business figures. Test storage
+  limits for bills and logos since attachments are stored in the ledger.
+
+Earlier releases
 
 Today Summary: live elapsed, break and working hours; final values after punch out.
 
