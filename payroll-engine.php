@@ -82,9 +82,15 @@ final class BSA_Payroll
         $book,
         $attendance,
         $holidays,
-        $leaves
+        $leaves,
+        $asOf = null
     ) {
         $days = (int) gmdate("t", strtotime($month . "-01 UTC"));
+        // Only the live sheet supplies a cutoff. Keep the full calendar divisor.
+        $elapsed = $days;
+        if ($asOf !== null && $month >= substr($asOf, 0, 7)) {
+            $elapsed = $month === substr($asOf, 0, 7) ? (int) substr($asOf, 8, 2) : 0;
+        }
         $start = self::minutes($u["in_time"]);
         $end = self::minutes($u["out_time"]);
         $history = json_decode($u["weekly_off_history"] ?? "[]", true) ?: [];
@@ -187,7 +193,7 @@ final class BSA_Payroll
         if ($end <= $start) {
             $issues[] = "Set a valid same-day shift.";
         }
-        for ($n = 1; $n <= $days; $n++) {
+        for ($n = 1; $n <= $elapsed; $n++) {
             $d = sprintf("%s-%02d", $month, $n);
             if ($d < ($u["joining_date"] ?? "")) {
                 continue;
@@ -353,7 +359,7 @@ final class BSA_Payroll
                 }
             }
         }
-        $cash = $book["cash"][$month]["days"] ?? 0;
+        $cash = $elapsed ? ($book["cash"][$month]["days"] ?? 0) : 0;
         if ($cash > $available) {
             $issues[] = "Encashment exceeds PL balance.";
         }
@@ -388,7 +394,7 @@ final class BSA_Payroll
         );
         $factor =
             $p["divisor"] === "26"
-                ? max(0, 1 - ($days - $payable) / 26)
+                ? max(0, $elapsed / $days - ($elapsed - $payable) / 26)
                 : $payable / $days;
         $earned = round($gross * $factor, 2);
         $base = round($basic * $factor, 2);
@@ -406,7 +412,7 @@ final class BSA_Payroll
             "ESIC" => 0,
             "PT" => 0,
         ];
-        if ($p["verified"]) {
+        if ($elapsed && $p["verified"]) {
             if (!empty($structure["pf"])) {
                 $deductions["PF"] = round(
                     (min(
@@ -442,7 +448,7 @@ final class BSA_Payroll
         }
         $recoveries = $expenses = [];
         foreach ($book["claims"] ?? [] as $id => $c) {
-            if (($c["from"] ?? "9999-12") > $month) {
+            if (!$elapsed || ($c["from"] ?? "9999-12") > $month) {
                 continue;
             }
             if ($c["status"] === "Paid" && $c["kind"] === "Advance") {

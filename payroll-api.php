@@ -301,7 +301,7 @@ trait BSA_Payroll_API
         }
         return $p;
     }
-    private static function payCalculate($uid, $month, $p, $book)
+    private static function payCalculate($uid, $month, $p, $book, $asOf = null)
     {
         global $wpdb;
         $read = function ($sql, ...$params) use ($wpdb) {
@@ -408,6 +408,7 @@ trait BSA_Payroll_API
             $a,
             $holidays,
             $leaves,
+            $asOf,
         );
     }
     public static function payroll_sheet($request)
@@ -423,6 +424,7 @@ trait BSA_Payroll_API
             return self::punch_error("Invalid month.");
         }
         $rows = [];
+        $today = self::ist_now()->format("Y-m-d");
         try {
             $p = self::book(0) + BSA_Payroll::POLICY;
             foreach (
@@ -432,14 +434,14 @@ trait BSA_Payroll_API
                 $b = self::book($id);
                 $r = $b["runs"][$month] ?? [];
                 if (!in_array($r["status"] ?? "", ["Approved", "Paid"])) {
-                    $r = self::payCalculate($id, $month, $p, $b);
+                    $r = self::payCalculate($id, $month, $p, $b, $today);
                 }
                 $rows[$id] = $r["sheet"] + [
                     "dates" => $r["dates"],
                     "detail" => $r["detail"],
-                    "earned" =>
-                        $r["earnings"]["Basic + DA"] +
-                        $r["earnings"]["Allowances"],
+                    "net" => $u["userType"] !== "HR" || $p["hrFinance"] ? $r["net"] : null,
+                    "finalized" => in_array($r["status"] ?? "", ["Approved", "Paid"], true),
+                    "asOf" => $today,
                 ];
             }
             return rest_ensure_response($rows);

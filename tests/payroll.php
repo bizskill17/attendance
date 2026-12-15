@@ -64,6 +64,7 @@ class FakeDB
     {
         return [$sql, $args];
     }
+    function get_col($query) { return [1]; }
     function get_var($query)
     {
         if (
@@ -107,6 +108,7 @@ class PayrollTest
     {
         return ["id" => 1, "name" => "A", "userType" => self::$role];
     }
+    static function require_admin($u) { return true; }
     static function is_app_admin($u)
     {
         return self::$role === "Admin";
@@ -347,6 +349,19 @@ for ($month = 1; $month <= 5; $month++) {
     );
 }
 verify($out["requests"]["test2"]["status"] === "Recovered", "fully recovered");
+$sheet = PayrollTest::payroll_sheet(["month"=>"2026-12"])[1];
+verify($sheet["finalized"] && $sheet["net"]==23600, "approved net with encashment and taxes");
+PayrollTest::$role = "HR";
+verify(PayrollTest::payroll_sheet(["month"=>"2026-12"])[1]["net"]===null, "restricted net");
+PayrollTest::$role = "Admin";
+PayrollTest::$clock = "2026-12-15";
+$wpdb->ledgers = [];
+$wpdb->attendance = [];
+$wpdb->u["weekly_off_history"] = "[]";
+$sheet = PayrollTest::payroll_sheet(["month"=>"2026-12"])[1];
+verify($sheet["weeklyOff"]===2 && $sheet["absent"]===13 && $sheet["days"]===31 && $sheet["net"]==1600, "December 15 cutoff");
+$sheet = PayrollTest::payroll_sheet(["month"=>"2027-01"])[1];
+verify(!$sheet["payable"] && !$sheet["absent"] && !$sheet["weeklyOff"] && !$sheet["net"], "future month");
 echo "Payroll checks passed\n";
 if (defined("BSA_TEST")) {
     echo json_encode($sample);
