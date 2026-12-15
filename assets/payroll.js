@@ -4,6 +4,13 @@
   dlg.id = "bsa-payroll";
   dlg.setAttribute("aria-label", "HR and payroll");
   document.body.append(dlg);
+  function rememberPayroll(payroll) {
+    try {
+      const state = history.state || {};
+      history.replaceState({...state, bsaPage: {...state.bsaPage, payroll}}, "");
+    } catch {}
+  }
+  dlg.addEventListener("close", () => rememberPayroll(null));
   let state,
     tab = "Dashboard",
     busy = false;
@@ -358,6 +365,7 @@
     if (s.own || s.finance) tabs.push("Salary Slips");
     if (s.admin) tabs.push("Settings");
     if (!tabs.includes(tab)) tab = "Dashboard";
+    if (dlg.open) rememberPayroll({tab, uid:s.uid, month:s.month});
     const nav = el("div", dlg, null, "tabs");
     tabs.forEach((t) =>
       btn(
