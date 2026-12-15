@@ -357,7 +357,6 @@
     if (s.staff) tabs.push("Payroll");
     if (s.own || s.finance) tabs.push("Salary Slips");
     if (s.admin) tabs.push("Settings");
-    const showDays = tab === "Days";
     if (!tabs.includes(tab)) tab = "Dashboard";
     const nav = el("div", dlg, null, "tabs");
     tabs.forEach((t) =>
@@ -400,7 +399,6 @@
         });
       const dates = el("details", p);
       el("summary", dates, "Daily attendance · " + s.month);
-      dates.open = showDays;
       for (const [d, status] of Object.entries(s.dates)) {
         const v = s.detail[d];
         el(
@@ -578,7 +576,6 @@
       } else el("p", p, "No approved slip for this period.");
     }
     dlg.scrollTop = 0;
-    if (showDays) dlg.querySelector("details[open]")?.scrollIntoView({block: "start"});
   }
   function totals(p, r) {
     el("h3", p, "Earnings · INR");
