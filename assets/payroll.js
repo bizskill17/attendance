@@ -1,18 +1,19 @@
-(() => {
-  const cfg = window.CZ_ATTENDANCE_CONFIG,
-    dlg = document.createElement("dialog");
-  dlg.id = "bsa-payroll";
-  dlg.setAttribute("aria-label", "HR and payroll");
-  document.body.append(dlg);
+window.bsaMountPayroll = (root, initial, navigate) => {
+  const cfg = window.CZ_ATTENDANCE_CONFIG;
+  const controller = new AbortController();
+  const disposed = () => controller.signal.aborted;
   function rememberPayroll(payroll) {
     try {
       const state = history.state || {};
-      history.replaceState({...state, bsaPage: {...state.bsaPage, payroll}}, "");
+      history.replaceState(
+        { ...state, bsaPage: { ...state.bsaPage, payroll } },
+        "",
+      );
     } catch {}
   }
-  dlg.addEventListener("close", () => rememberPayroll(null));
+
   let state,
-    tab = "Dashboard",
+    tab = initial.tab || "Dashboard",
     busy = false;
   const el = (tag, parent, text, cls) => {
     const node = document.createElement(tag);
@@ -28,18 +29,19 @@
     return b;
   }
   function notice(t) {
-    dlg.querySelector("[role=alert]")?.remove();
-    let error = el("p", dlg, t, "error");
+    root.querySelector("[role=alert]")?.remove();
+    let error = el("p", root, t, "error");
     error.role = "alert";
-    dlg.prepend(error);
-    dlg.scrollTop = 0;
+    root.prepend(error);
+    root.scrollIntoView({ block: "start" });
   }
   async function api(action = "view", args = {}) {
-    if (busy) return;
+    if (busy || disposed()) return;
     busy = true;
-    dlg.setAttribute("aria-busy", "true");
+    root.setAttribute("aria-busy", "true");
     try {
       const r = await fetch(cfg.restUrl + "payroll", {
+        signal: action === "view" ? controller.signal : undefined,
         method: "POST",
         headers: {
           "X-WP-Nonce": cfg.nonce,
@@ -53,26 +55,25 @@
         }),
       });
       const x = await r.json();
+      if (disposed()) return;
       if (!r.ok) throw Error(x.message || "Request failed");
       state = x;
       render();
       if (action !== "view") window.dispatchEvent(new Event("bsa-pay"));
     } catch (e) {
+      if (disposed()) return;
+      if (state) render();
       notice(e.message);
-      if (!state) btn(dlg, "Close", () => dlg.close());
+      if (!state)
+        btn(root, "Retry", () => {
+          root.replaceChildren();
+          api();
+        });
     } finally {
       busy = false;
-      dlg.removeAttribute("aria-busy");
+      if (!disposed()) root.removeAttribute("aria-busy");
     }
   }
-  window.bsaOpenPayroll = (section = "Dashboard", uid, month) => {
-    if (busy) return;
-    state = null;
-    tab = section;
-    dlg.replaceChildren();
-    dlg.showModal();
-    api("view", { uid, month });
-  };
   function field(p, k, label, value = "", type = "text", required = false) {
     const l = el("label", p, label),
       n = el(Array.isArray(type) ? "select" : "input", l);
@@ -340,23 +341,31 @@
       h = s.sheet,
       r = s.run,
       open = s.month > s.last;
-    dlg.replaceChildren();
-    const head = el("header", dlg);
-    el("h2", head, "HR & Payroll");
-    btn(head, "Close", () => dlg.close());
-    const controls = el("div", dlg, null, "controls");
+    root.replaceChildren();
+    const head = el("header", root);
+    el("h1", head, "HR & Payroll", "text-3xl font-bold gradient-text");
+    const controls = el("div", root, null, "controls");
     const who = field(controls, "uid", "Employee", "", []);
     s.users.forEach((u) => who.add(new Option(u.name, u.id)));
     who.value = s.uid;
     who.disabled = !s.staff;
-    who.onchange = () => {
-      tab = "Dashboard";
-      api("view", { uid: who.value });
-    };
-    const m = field(controls, "month", "Period", s.month, "month");
-    m.onchange = () => {
-      if (m.value) api("view", { month: m.value });
-    };
+    const [year, month] = s.month.split("-");
+    const years = Array.from({ length: 100 }, (_, i) => String(2099 - i));
+    const y = field(controls, "year", "Year", year, years);
+    const m = field(controls, "month", "Month", "", []);
+    for (let i = 0; i < 12; i++) {
+      m.add(
+        new Option(
+          new Date(2020, i, 1).toLocaleString("en-IN", { month: "long" }),
+          String(i + 1).padStart(2, "0"),
+        ),
+      );
+    }
+    m.value = month;
+    who.onchange =
+      y.onchange =
+      m.onchange =
+        () => api("view", { uid: who.value, month: y.value + "-" + m.value });
     const tabs = ["Dashboard", "Holiday Calendar"];
     if (s.finance || s.history) tabs.push("Salary Structure");
     if (s.staff) tabs.push("Overtime", "Fine");
@@ -365,20 +374,47 @@
     if (s.own || s.finance) tabs.push("Salary Slips");
     if (s.admin) tabs.push("Settings");
     if (!tabs.includes(tab)) tab = "Dashboard";
-    if (dlg.open) rememberPayroll({tab, uid:s.uid, month:s.month});
-    const nav = el("div", dlg, null, "tabs");
-    tabs.forEach((t) =>
-      btn(
+    rememberPayroll({ tab, uid: s.uid, month: s.month });
+    const nav = el("div", root, null, "tabs");
+    nav.setAttribute("role", "group");
+    nav.setAttribute("aria-label", "Payroll sections");
+    const icons = {
+      Dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+      "Holiday Calendar": "M3 5h18v16H3z M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5",
+      "Salary Structure": "M4 4h16M4 9h16M7 4h3a5 5 0 1 1 0 10H6l8 7",
+      Overtime: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2",
+      Fine: "M12 3 2 21h20L12 3z M12 10v4m0 3v.1",
+      "Salary Advance": "M2 6h20v12H2z M9 12h6m-3-3v6 M5 9h.1M19 15h.1",
+      Expenses: "M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2z M9 10h6m-6 4h4",
+      Payroll:
+        "M5 2h14v20H5z M8 6h8v3H8z M9 13h.1m3 0h.1m3 0h.1M9 17h.1m3 0h.1m3 0h.1",
+      "Salary Slips": "M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6m-6 4h6",
+      Settings: "M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7z M13 16h4v4h-4z",
+    };
+    for (const t of tabs) {
+      const b = btn(
         nav,
         t,
         () => {
           tab = t;
           render();
+          root.querySelector(".tabs .primary").focus({ preventScroll: true });
         },
         t === tab ? "primary" : "",
-      ),
-    );
-    const p = el("section", dlg);
+      );
+      b.setAttribute("aria-pressed", String(t === tab));
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(svg.namespaceURI, "path");
+      path.setAttribute("d", icons[t]);
+      svg.append(path);
+      b.prepend(svg);
+    }
+    const active = nav.querySelector(".primary");
+    nav.scrollLeft =
+      active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+    const p = el("section", root);
     el("h2", p, tab);
     if (tab === "Settings") settings(p);
     if (tab === "Dashboard") {
@@ -397,13 +433,24 @@
             }
           : {}),
       });
-      btn(p, "Attendance", () => dlg.close());
+      btn(p, "Attendance", () =>
+        navigate(s.staff ? "/attendance/report" : "/"),
+      );
       if (s.own && !s.staff)
         btn(p, "Apply Leave", () => {
-          dlg.close();
-          const b = document.querySelector(".bsa-request-button");
-          if (b) b.click();
-          else location.hash = "/leaves";
+          const observer = new MutationObserver(() => {
+            const button = document.querySelector(".bsa-request-button");
+            if (button) {
+              observer.disconnect();
+              button.click();
+            }
+          });
+          observer.observe(document.getElementById("root"), {
+            childList: true,
+            subtree: true,
+          });
+          setTimeout(() => observer.disconnect(), 10000);
+          navigate("/");
         });
       const dates = el("details", p);
       el("summary", dates, "Daily attendance · " + s.month);
@@ -583,7 +630,6 @@
         );
       } else el("p", p, "No approved slip for this period.");
     }
-    dlg.scrollTop = 0;
   }
   function totals(p, r) {
     el("h3", p, "Earnings · INR");
@@ -675,4 +721,10 @@
     doc.addImage(c.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 210, 297);
     doc.save("Salary-" + state.uid + "-" + r.month + ".pdf");
   }
-})();
+  api("view", { uid: initial.uid, month: initial.month });
+  return () => {
+    controller.abort();
+    root.replaceChildren();
+  };
+};
+window.dispatchEvent(new Event("bsa-payroll-ready"));

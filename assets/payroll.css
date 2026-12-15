@@ -1,128 +1,179 @@
 #bsa-payroll {
-  margin: auto;
-  width: min(1000px, 96vw);
-  max-height: 92dvh;
-  background: #f7f8fc;
-  color: #162943;
-  border: 0;
-  border-radius: 18px;
-  padding: clamp(14px, 3vw, 32px);
-  font: 15px/1.5 system-ui;
-  box-shadow: 0 24px 100px #101b4044;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-#bsa-payroll::backdrop {
-  background: #0b1733aa;
-}
-#bsa-payroll[aria-busy="true"] {
-  pointer-events: none;
-  opacity: 0.8;
-  min-height: 100px;
-}
-#bsa-payroll[aria-busy="true"]:before {
-  content: "Updating…";
-}
-#bsa-payroll header,
-#bsa-payroll .controls,
-#bsa-payroll .tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+  color: var(--bsa-fg);
+  width: 100%;
+  min-width: 0;
+  scroll-margin-top: 80px;
 }
 #bsa-payroll header {
-  justify-content: space-between;
+  margin-bottom: 1.25rem;
 }
-#bsa-payroll h2 {
-  font-weight: 700;
-  font-size: 22px;
-  margin: 0 0 10px;
-}
-#bsa-payroll h3 {
-  font-weight: 650;
-  font-size: 17px;
-  margin: 16px 0 8px;
-  grid-column: 1/-1;
-}
-#bsa-payroll article,
-#bsa-payroll section {
+#bsa-payroll :is(section, .controls, article, .tabs) {
+  border-radius: 12px;
+  border: 1px solid var(--bsa-border);
+  background: var(--bsa-panel);
   padding: 16px;
-  background: white;
-  border: 1px solid #dfe5ee;
-  border-radius: 14px;
-  margin: 10px 0;
+  margin-bottom: 16px;
   overflow-wrap: anywhere;
 }
-#bsa-payroll .metrics,
-#bsa-payroll .fields {
+#bsa-payroll .controls {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
-  gap: 10px;
-  margin: 12px 0;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
 }
-#bsa-payroll .metrics div {
-  background: #f1f5fa;
-  border-radius: 10px;
-  padding: 12px;
-  color: #415876;
-  font-size: 13px;
-}
-#bsa-payroll strong {
-  display: block;
-  font-size: 21px;
-  color: #182d50;
-}
-#bsa-payroll label,
-#bsa-payroll small {
-  display: block;
-  font-size: 14px;
-  min-width: 0;
-  color: #3a5270;
-}
-#bsa-payroll input,
-#bsa-payroll select {
-  display: block;
-  padding: 9px;
-  margin: 4px 0;
-  width: 100%;
-  color: #122440;
-  background: white;
-  border: 1px solid #b3bfd1;
-  border-radius: 7px;
-  font: inherit;
-}
-#bsa-payroll input[type="checkbox"] {
-  display: inline;
-  width: 18px;
-  height: 18px;
-  margin-left: 8px;
-  vertical-align: middle;
-  appearance: auto;
+#bsa-payroll .tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bsa-accent) var(--bsa-panel);
 }
 #bsa-payroll button,
 #bsa-payroll a,
 .bsa-hr-launch {
-  display: inline-block;
-  background: #e6ebf6;
-  color: #243967;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--bsa-border);
+  color: var(--bsa-fg);
+  background: var(--bsa-bg);
+  padding: 8px 12px;
+  border-radius: 7px;
+  margin: 4px 6px 4px 0;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  padding: 9px 13px;
-  border-radius: 9px;
-  font: 600 14px system-ui;
-  margin: 3px;
+}
+#bsa-payroll .tabs button {
+  flex: none;
+  white-space: nowrap;
+  font-size: 13px;
+  margin: 0;
+  background: transparent;
+  border-color: transparent;
+  padding: 9px 10px;
+}
+#bsa-payroll .tabs svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
 }
 #bsa-payroll button.primary,
-.bsa-hr-launch {
-  background: #354fa2;
-  color: white;
+html[data-bsa-theme] .bsa-hr-launch {
+  background: var(--bsa-accent) !important;
+  color: var(--bsa-button-fg) !important;
+  border-color: transparent;
 }
 #bsa-payroll button:hover {
-  box-shadow: inset 0 0 0 2px #7a93cf;
+  border-color: var(--bsa-accent);
+}
+#bsa-payroll :focus-visible {
+  outline: 2px solid var(--bsa-accent);
+  outline-offset: 1px;
+}
+#bsa-payroll h2 {
+  font-weight: 700;
+  font-size: 21px;
+  margin-bottom: 14px;
+}
+#bsa-payroll h3 {
+  grid-column: 1/-1;
+  font-size: 17px;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+#bsa-payroll :is(p, small, summary, label) {
+  display: block;
+  font-size: 14px;
+  min-width: 0;
+  line-height: 1.5;
+}
+#bsa-payroll summary {
+  display: list-item;
+  cursor: pointer;
+  margin-top: 12px;
+}
+#bsa-payroll .fields,
+#bsa-payroll .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+  margin: 12px 0;
+}
+#bsa-payroll .metrics > div {
+  background: var(--bsa-alt);
+  border: 1px solid var(--bsa-border);
+  padding: 14px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+#bsa-payroll strong {
+  display: block;
+  font-size: 22px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#bsa-payroll :is(input, select) {
+  display: block;
+  font: inherit;
+  margin-top: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--bsa-border);
+  background: var(--bsa-bg);
+  color: var(--bsa-fg);
+}
+#bsa-payroll input[type="checkbox"] {
+  display: inline-block;
+  appearance: auto;
+  margin-left: 8px;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+#bsa-payroll article {
+  margin-top: 16px;
+  background: var(--bsa-alt);
 }
 #bsa-payroll .error {
-  color: #9b2721;
-  background: #ffede8;
   padding: 10px;
+  border: 1px solid var(--bsa-bad);
+  background: var(--bsa-panel);
+  margin-bottom: 10px;
+}
+#bsa-payroll[aria-busy="true"] {
+  pointer-events: none;
+  opacity: 0.7;
+}
+#bsa-payroll:empty:before {
+  content: "Loading HR & Payroll…";
+}
+@media (max-width: 640px) {
+  #bsa-payroll .controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #bsa-payroll .controls label:first-child {
+    grid-column: 1/-1;
+  }
+  #bsa-payroll :is(section, .controls, article) {
+    padding: 12px;
+  }
+  #bsa-payroll .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #bsa-payroll .metrics > div {
+    padding: 10px;
+  }
+  #bsa-payroll .metrics strong {
+    font-size: 18px;
+  }
 }

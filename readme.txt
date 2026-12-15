@@ -1,8 +1,10 @@
-Attendance 2.2.15
+Attendance 2.2.16
 
-Administrators can access Salary Structure through HR & Pay and payroll
-settings through Settings. The WordPress
-plugin runs the files in assets directly. The old Vite source does not build them.
+HR & Pay opens a full page. Refresh keeps the selected employee, year, month
+and section for the signed-in user. On small screens swipe the section bar
+to reach more tabs. Administrators can also open payroll settings from Settings.
+
+The WordPress plugin runs the files in assets directly. The old Vite source does not build them.
 
 Upgrade on staging first. Back up the database and current plugin folder. Keep the
 same plugin directory and the main file cool-zone-attendance.php. Include both
