@@ -470,7 +470,7 @@ function BsaSearchNative({value,disabled,onChange,children,className,id,placehol
 }
 
 window.BsaPDF=gt;
-const bsaPayCols=[["breakMinutes","Break (min)"],["paid","PL"],["unpaid","UL"],["short","Short WH"],["excess","Excess WH"],["ot","OT INR"],["fine","Fine INR"]];
+const bsaPayCols=[["breakMinutes","Break"],["paid","PL"],["unpaid","UL"],["short","Short WH"],["excess","Excess WH"],["ot","OT INR"],["fine","Fine INR"]];
 function bsaUsePayroll(year,month,...deps){
  const [rows,set]=j.useState({});
  j.useEffect(()=>{let active=true;const cfg=window.CZ_ATTENDANCE_CONFIG;
