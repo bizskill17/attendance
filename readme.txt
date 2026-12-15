@@ -1,7 +1,7 @@
-Attendance 2.2.0
+Attendance 2.2.1
 
-HR & Pay opens the employee and payroll dashboard. Administrators can also open
-Salary structure from Users, and Payroll settings from Settings. The WordPress
+Administrators can access Salary Structure through HR & Pay and payroll
+settings through Settings. The WordPress
 plugin runs the files in assets directly. The old Vite source does not build them.
 
 Upgrade on staging first. Back up the database and current plugin folder. Keep the
